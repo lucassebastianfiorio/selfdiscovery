@@ -1,0 +1,167 @@
+[
+  {
+    "id": 1,
+    "question": "¿Qué te hace sentir más amado/a por tu pareja?",
+    "options": [
+      { "text": "Cuando me dice palabras cariñosas o amables.", "code": "W" },
+      { "text": "Cuando pasamos tiempo juntos sin distracciones.", "code": "Q" },
+      { "text": "Cuando me sorprende con un regalo reflexivo.", "code": "G" },
+      { "text": "Cuando hace algo útil por mí sin que se lo pida.", "code": "S" },
+      { "text": "Cuando me abraza o me toma de la mano.", "code": "T" }
+    ]
+  },
+  {
+    "id": 2,
+    "question": "¿Qué es lo que más aprecias de tu pareja?",
+    "options": [
+      { "text": "Que siempre me haga sentir especial con palabras de apoyo.", "code": "W" },
+      { "text": "Que siempre esté dispuesto/a a pasar tiempo conmigo.", "code": "Q" },
+      { "text": "Que me sorprenda con regalos significativos.", "code": "G" },
+      { "text": "Que me ayude con tareas cuando necesito apoyo.", "code": "S" },
+      { "text": "Que sea cariñoso/a y me toque físicamente.", "code": "T" }
+    ]
+  },
+  {
+    "id": 3,
+    "question": "¿Qué prefieres que haga tu pareja después de un día difícil?",
+    "options": [
+      { "text": "Decir cosas reconfortantes para levantar mi ánimo.", "code": "W" },
+      { "text": "Pasar tiempo conmigo, incluso si no hacemos nada especial.", "code": "Q" },
+      { "text": "Alegrarme con un regalo o un detalle atento.", "code": "G" },
+      { "text": "Ayudarme con algunas de mis tareas.", "code": "S" },
+      { "text": "Darme un abrazo reconfortante.", "code": "T" }
+    ]
+  },
+  {
+    "id": 4,
+    "question": "¿Cómo te gustaría pasar un día especial con tu pareja?",
+    "options": [
+      { "text": "Escuchar palabras dulces o recibir una carta de amor.", "code": "W" },
+      { "text": "Pasar el día juntos, disfrutando de la compañía del otro.", "code": "Q" },
+      { "text": "Recibir un regalo significativo.", "code": "G" },
+      { "text": "Ayudarnos mutuamente con algo importante.", "code": "S" },
+      { "text": "Estar cerca y ser físicamente cariñosos.", "code": "T" }
+    ]
+  },
+  {
+    "id": 5,
+    "question": "¿Qué te hace sentir más valorado/a en una relación?",
+    "options": [
+      { "text": "Cuando expresa cuánto significo para ella/él.", "code": "W" },
+      { "text": "Cuando reserva tiempo solo para nosotros.", "code": "Q" },
+      { "text": "Cuando me da algo especial que eligió para mí.", "code": "G" },
+      { "text": "Cuando me ayuda con algo importante.", "code": "S" },
+      { "text": "Cuando es cariñoso/a y me abraza/toca.", "code": "T" }
+    ]
+  },
+  {
+    "id": 6,
+    "question": "¿Qué es lo que más aprecias como muestra diaria de amor?",
+    "options": [
+      { "text": "Palabras de afirmación que me hagan sentir bien.", "code": "W" },
+      { "text": "Tiempo de calidad, incluso en actividades sencillas.", "code": "Q" },
+      { "text": "Pequeños regalos o detalles atentos.", "code": "G" },
+      { "text": "Ayuda con tareas o situaciones desafiantes.", "code": "S" },
+      { "text": "Afecto físico, como abrazos o besos.", "code": "T" }
+    ]
+  },
+  {
+    "id": 7,
+    "question": "¿Qué te hace sentir más especial?",
+    "options": [
+      { "text": "Escuchar 'Te amo' o 'Eres increíble'.", "code": "W" },
+      { "text": "Tener una cita o un momento especial solo para nosotros.", "code": "Q" },
+      { "text": "Ser sorprendido/a con un regalo inesperado.", "code": "G" },
+      { "text": "Que alguien me haga un favor sin pedirlo.", "code": "S" },
+      { "text": "Sentirme cerca en un abrazo o estar cerca de ella/él.", "code": "T" }
+    ]
+  },
+  {
+    "id": 8,
+    "question": "¿Qué es lo más importante para ti en una relación?",
+    "options": [
+      { "text": "Sentirme apreciado/a por quien soy.", "code": "W" },
+      { "text": "Compartir momentos significativos y únicos.", "code": "Q" },
+      { "text": "Recibir regalos que demuestren el amor de mi pareja.", "code": "G" },
+      { "text": "Que mi pareja me facilite un poco la vida.", "code": "S" },
+      { "text": "Cercanía física y afecto.", "code": "T" }
+    ]
+  },
+  {
+    "id": 9,
+    "question": "¿Qué tipo de sorpresa te gustaría más recibir?",
+    "options": [
+      { "text": "Una carta de amor o un mensaje sincero.", "code": "W" },
+      { "text": "Un plan especial para pasar el día juntos.", "code": "Q" },
+      { "text": "Un regalo significativo o pensado para mí.", "code": "G" },
+      { "text": "Un gesto de ayuda sin que lo pida.", "code": "S" },
+      { "text": "Un abrazo largo y sincero.", "code": "T" }
+    ]
+  },
+  {
+    "id": 10,
+    "question": "¿Cómo preferirías que tu pareja muestre su amor?",
+    "options": [
+      { "text": "Expresándolo con palabras.", "code": "W" },
+      { "text": "Dedicándome tiempo y atención.", "code": "Q" },
+      { "text": "Dándome regalos.", "code": "G" },
+      { "text": "Ayudándome durante los momentos difíciles.", "code": "S" },
+      { "text": "Siendo físicamente cariñoso/a.", "code": "T" }
+    ]
+  },
+  {
+    "id": 11,
+    "question": "¿Qué es lo más importante para ti durante una discusión?",
+    "options": [
+      { "text": "Escuchar palabras de apoyo y comprensión.", "code": "W" },
+      { "text": "Tener la total atención de mi pareja.", "code": "Q" },
+      { "text": "Que me ofrezcan algo especial para hacer las paces.", "code": "G" },
+      { "text": "Que me ayuden a encontrar una solución práctica.", "code": "S" },
+      { "text": "Ser abrazado/a o consolado/a físicamente.", "code": "T" }
+    ]
+  },
+  {
+    "id": 12,
+    "question": "¿Qué te hace sentir más conectado/a con tu pareja?",
+    "options": [
+      { "text": "Palabras amables y cumplidos.", "code": "W" },
+      { "text": "Pasar momentos especiales juntos.", "code": "Q" },
+      { "text": "Recibir regalos sorpresa o detalles.", "code": "G" },
+      { "text": "Tener el apoyo de mi pareja en mis actividades.", "code": "S" },
+      { "text": "El contacto físico y la cercanía.", "code": "T" }
+    ]
+  },
+  {
+    "id": 13,
+    "question": "¿Qué es lo que más te gusta recibir de tu pareja en un día cualquiera?",
+    "options": [
+      { "text": "Un mensaje dulce expresando su amor.", "code": "W" },
+      { "text": "Saber que está disponible para pasar tiempo conmigo.", "code": "Q" },
+      { "text": "Un pequeño regalo o detalle atento.", "code": "G" },
+      { "text": "Ayuda con algo que necesito hacer.", "code": "S" },
+      { "text": "Un abrazo cálido.", "code": "T" }
+    ]
+  },
+  {
+    "id": 14,
+    "question": "¿Qué te hace sentir que tu pareja realmente se preocupa por ti?",
+    "options": [
+      { "text": "Escucharle decirlo con palabras.", "code": "W" },
+      { "text": "Que esté presente en los momentos importantes.", "code": "Q" },
+      { "text": "Que me dé un regalo significativo.", "code": "G" },
+      { "text": "Que me ayude con algo cuando lo necesito.", "code": "S" },
+      { "text": "Que sea afectuoso/a y me abrace/toque.", "code": "T" }
+    ]
+  },
+  {
+    "id": 15,
+    "question": "¿Qué prefieres como apoyo durante un momento difícil?",
+    "options": [
+      { "text": "Palabras de aliento y consuelo.", "code": "W" },
+      { "text": "Tener a mi pareja a mi lado.", "code": "Q" },
+      { "text": "Recibir un regalo considerado.", "code": "G" },
+      { "text": "Que me ayuden con lo que necesite en ese momento.", "code": "S" },
+      { "text": "Un abrazo o contacto reconfortante.", "code": "T" }
+    ]
+  }
+]

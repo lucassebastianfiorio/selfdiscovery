@@ -1,0 +1,20 @@
+# Secrets & local installation config (NEVER commit)
+/config/config.php
+.env
+.env.*
+
+# Private user uploads (bank transfer receipts) & runtime data
+/storage/private/
+/storage/logs/
+/storage/cache/
+
+# Compiled assets
+/public/assets/css/bundle.min.css
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*~

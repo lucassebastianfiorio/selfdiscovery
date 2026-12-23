@@ -1,0 +1,29 @@
+Options -Indexes -MultiViews
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Block direct access to sensitive folders and files
+    RewriteRule ^(config|src|templates|storage|vendor|cron|content)/ - [F,L]
+    RewriteRule ^(\.git|\.env|composer\.|README|PLAN_|ESPECIFICACION_|install_) - [F,L]
+
+    # Map /assets/... cleanly to public/assets/...
+    RewriteRule ^assets/(.*)$ public/assets/$1 [L]
+
+    # Route all non-file/non-directory requests to index.php
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [QSA,L]
+</IfModule>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "DENY"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always unset X-Powered-By
+</IfModule>
+
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript application/javascript application/json image/svg+xml
+</IfModule>
+

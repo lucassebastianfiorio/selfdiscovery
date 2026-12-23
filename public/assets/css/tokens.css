@@ -1,0 +1,206 @@
+/* ==========================================================================
+   Multi-Test Design System — Centralized Tokens (Light & Dark)
+   Identity: Indigo (#6258E8) · Violet (#8B5CF6) · Cyan (#06B6D4)
+   Typography: Manrope (Headings/KPIs) & Inter (Body/UI)
+   ========================================================================== */
+
+:root {
+    color-scheme: light;
+
+    /* Brand */
+    --brand-primary: #6258E8;
+    --brand-primary-hover: #5146D6;
+    --brand-secondary: #8B5CF6;
+    --brand-accent: #06B6D4;
+    --brand-highlight: #C4B5FD;
+    --brand-gradient: linear-gradient(135deg, #6258E8 0%, #8B5CF6 55%, #06B6D4 100%);
+
+    /* Light Mode Surfaces & Text */
+    --bg: #F7F8FC;
+    --surface: #FFFFFF;
+    --surface-secondary: #F0F1F8;
+    --surface-hover: #E9EAF5;
+    --sidebar-bg: #FFFFFF;
+
+    --text-primary: #191A2E;
+    --text-secondary: #555B70;
+    --text-muted: #73798D;
+
+    --border: #E2E5EF;
+    --border-strong: #CBD0E2;
+
+    --btn-primary-bg: #5146D6;
+    --btn-primary-hover: #4338C2;
+    --btn-primary-text: #FFFFFF;
+
+    --primary-soft: #EFEFFE;
+    --secondary-soft: #F3EEFF;
+    --accent-soft: #E6F8FB;
+
+    /* Semantic — Light */
+    --success: #16A36A;
+    --success-bg: #E5F7EF;
+    --success-border: #B3E8D0;
+    --success-text: #0F6E47;
+
+    --warning: #D99022;
+    --warning-bg: #FFF4DE;
+    --warning-border: #F5D596;
+    --warning-text: #8F5A0B;
+
+    --error: #DC4C64;
+    --error-bg: #FDECEF;
+    --error-border: #F5BCC6;
+    --error-text: #A3243B;
+
+    --info: #2689D8;
+    --info-bg: #E8F3FD;
+    --info-border: #B5D9F7;
+    --info-text: #165B94;
+
+    /* Focus & Overlay */
+    --focus: #6258E8;
+    --focus-ring: rgba(98, 88, 232, 0.28);
+    --overlay: rgba(25, 26, 46, 0.48);
+
+    /* Elevation */
+    --shadow-xs: 0 1px 2px rgba(25, 26, 46, 0.04);
+    --shadow-sm: 0 2px 8px rgba(25, 26, 46, 0.06);
+    --shadow-md: 0 8px 24px rgba(25, 26, 46, 0.08);
+    --shadow-lg: 0 16px 40px rgba(25, 26, 46, 0.12);
+
+    /* Glassmorphism — Light */
+    --glass-bg: rgba(255, 255, 255, 0.78);
+    --glass-bg-strong: rgba(255, 255, 255, 0.90);
+    --glass-header: rgba(255, 255, 255, 0.76);
+    --glass-border: rgba(203, 208, 226, 0.65);
+    --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    --glass-blur: 14px;
+    --glass-shadow: 0 8px 28px rgba(25, 26, 46, 0.06), var(--glass-highlight);
+    --bg-ambient:
+        radial-gradient(640px circle at 10% -5%, rgba(98, 88, 232, 0.10), transparent 60%),
+        radial-gradient(560px circle at 92% 8%, rgba(6, 182, 212, 0.09), transparent 58%),
+        radial-gradient(680px circle at 50% 105%, rgba(139, 92, 246, 0.08), transparent 60%);
+
+    /* Typography */
+    --font-display: 'Manrope', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+    /* Spacing Scale (4px multiples) */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-8: 32px;
+    --space-10: 40px;
+    --space-12: 48px;
+    --space-16: 64px;
+    --space-20: 80px;
+
+    /* Radii */
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+    --radius-xl: 20px;
+    --radius-full: 9999px;
+
+    /* Layout Dimensions */
+    --container-max: 1200px;
+    --sidebar-width: 260px;
+    --sidebar-collapsed: 72px;
+    --header-height: 64px;
+    --control-height: 44px;
+    --control-height-sm: 36px;
+    --transition-fast: 150ms ease;
+    --transition-base: 220ms ease;
+
+    /* Legacy token aliases (keeps zero regressions on existing views) */
+    --color-primary: var(--btn-primary-bg);
+    --color-primary-hover: var(--btn-primary-hover);
+    --color-primary-soft: var(--primary-soft);
+    --color-accent: var(--brand-accent);
+    --color-accent-soft: var(--success-bg);
+    --color-bg: var(--bg);
+    --color-surface: var(--surface);
+    --color-ink: var(--text-primary);
+    --color-muted: var(--text-secondary);
+    --color-border: var(--border);
+    --color-border-strong: var(--border-strong);
+    --color-error: var(--error-text);
+    --color-error-bg: var(--error-bg);
+    --color-error-border: var(--error-border);
+    --color-success: var(--success-text);
+    --color-success-bg: var(--success-bg);
+    --color-success-border: var(--success-border);
+    --radius-pill: var(--radius-full);
+}
+
+[data-theme="dark"] {
+    color-scheme: dark;
+
+    --bg: #0D1020;
+    --surface: #151A2D;
+    --surface-secondary: #1B2238;
+    --surface-hover: #252D46;
+    --sidebar-bg: #111526;
+
+    --text-primary: #F4F5FF;
+    --text-secondary: #B3B9CE;
+    --text-muted: #929AB4;
+
+    --border: #303851;
+    --border-strong: #414B6B;
+
+    --btn-primary-bg: #8177FF;
+    --btn-primary-hover: #978FFF;
+    --btn-primary-text: #101126;
+
+    --primary-soft: rgba(129, 119, 255, 0.16);
+    --secondary-soft: rgba(139, 92, 246, 0.16);
+    --accent-soft: rgba(6, 182, 212, 0.16);
+
+    /* Semantic — Dark (WCAG AA contrast calibrated) */
+    --success: #22C585;
+    --success-bg: rgba(22, 163, 106, 0.16);
+    --success-border: rgba(34, 197, 133, 0.35);
+    --success-text: #6EE7B7;
+
+    --warning: #F5B041;
+    --warning-bg: rgba(217, 144, 34, 0.16);
+    --warning-border: rgba(245, 176, 65, 0.35);
+    --warning-text: #FCD34D;
+
+    --error: #F26B82;
+    --error-bg: rgba(220, 76, 100, 0.16);
+    --error-border: rgba(242, 107, 130, 0.35);
+    --error-text: #FDA4AF;
+
+    --info: #4DA8F0;
+    --info-bg: rgba(38, 137, 216, 0.16);
+    --info-border: rgba(77, 168, 240, 0.35);
+    --info-text: #93C5FD;
+
+    --focus: #978FFF;
+    --focus-ring: rgba(129, 119, 255, 0.36);
+    --overlay: rgba(5, 7, 16, 0.72);
+
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.24);
+    --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.30);
+    --shadow-md: 0 8px 28px rgba(0, 0, 0, 0.38);
+    --shadow-lg: 0 16px 44px rgba(0, 0, 0, 0.48);
+
+    /* Glassmorphism — Dark */
+    --glass-bg: rgba(21, 26, 45, 0.74);
+    --glass-bg-strong: rgba(27, 34, 56, 0.88);
+    --glass-header: rgba(17, 21, 38, 0.78);
+    --glass-border: rgba(148, 163, 184, 0.16);
+    --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    --glass-blur: 16px;
+    --glass-shadow: 0 10px 32px rgba(4, 7, 18, 0.40), var(--glass-highlight);
+    --bg-ambient:
+        radial-gradient(640px circle at 10% -5%, rgba(98, 88, 232, 0.18), transparent 60%),
+        radial-gradient(560px circle at 92% 8%, rgba(6, 182, 212, 0.14), transparent 58%),
+        radial-gradient(680px circle at 50% 105%, rgba(139, 92, 246, 0.14), transparent 60%);
+}

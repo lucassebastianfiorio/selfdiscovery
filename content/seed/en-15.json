@@ -1,0 +1,167 @@
+[
+  {
+    "id": 1,
+    "question": "What makes you feel most loved by your partner?",
+    "options": [
+      { "text": "When they say affectionate or kind words to me.", "code": "W" },
+      { "text": "When we spend time together without distractions.", "code": "Q" },
+      { "text": "When they surprise me with a thoughtful gift.", "code": "G" },
+      { "text": "When they do something helpful for me without being asked.", "code": "S" },
+      { "text": "When they hug me or hold my hand.", "code": "T" }
+    ]
+  },
+  {
+    "id": 2,
+    "question": "What do you appreciate most about your partner?",
+    "options": [
+      { "text": "That they always make me feel special with words of support.", "code": "W" },
+      { "text": "That they're always willing to spend time with me.", "code": "Q" },
+      { "text": "That they surprise me with meaningful gifts.", "code": "G" },
+      { "text": "That they help me with tasks when I need support.", "code": "S" },
+      { "text": "That they are affectionate and touchy.", "code": "T" }
+    ]
+  },
+  {
+    "id": 3,
+    "question": "What do you prefer your partner do after a hard day?",
+    "options": [
+      { "text": "Say comforting things to lift my spirits.", "code": "W" },
+      { "text": "Spend time with me, even if we don't do anything special.", "code": "Q" },
+      { "text": "Cheer me up with a gift or thoughtful gesture.", "code": "G" },
+      { "text": "Help me with some of my tasks.", "code": "S" },
+      { "text": "Give me a comforting hug.", "code": "T" }
+    ]
+  },
+  {
+    "id": 4,
+    "question": "How would you like to spend a special day with your partner?",
+    "options": [
+      { "text": "Hearing sweet words or receiving a love letter.", "code": "W" },
+      { "text": "Spending the day together, enjoying each other's company.", "code": "Q" },
+      { "text": "Receiving a meaningful gift.", "code": "G" },
+      { "text": "Helping each other with something important.", "code": "S" },
+      { "text": "Being close and physically affectionate.", "code": "T" }
+    ]
+  },
+  {
+    "id": 5,
+    "question": "What makes you feel most valued in a relationship?",
+    "options": [
+      { "text": "When they express how much I mean to them.", "code": "W" },
+      { "text": "When they set aside time just for us.", "code": "Q" },
+      { "text": "When they give me something special that they picked out for me.", "code": "G" },
+      { "text": "When they help me with something important.", "code": "S" },
+      { "text": "When they are affectionate and touchy.", "code": "T" }
+    ]
+  },
+  {
+    "id": 6,
+    "question": "What do you most appreciate as a daily display of love?",
+    "options": [
+      { "text": "Affirming words that make me feel good.", "code": "W" },
+      { "text": "Quality time, even in simple activities.", "code": "Q" },
+      { "text": "Small gifts or thoughtful gestures.", "code": "G" },
+      { "text": "Help with tasks or challenging situations.", "code": "S" },
+      { "text": "Physical affection, like hugs or kisses.", "code": "T" }
+    ]
+  },
+  {
+    "id": 7,
+    "question": "What makes you feel most special?",
+    "options": [
+      { "text": "Hearing 'I love you' or 'You're amazing.'", "code": "W" },
+      { "text": "Having a date or special time just for us.", "code": "Q" },
+      { "text": "Being surprised with an unexpected gift.", "code": "G" },
+      { "text": "Having someone do me a favor without asking.", "code": "S" },
+      { "text": "Feeling close in a hug or being near them.", "code": "T" }
+    ]
+  },
+  {
+    "id": 8,
+    "question": "What is most important to you in a relationship?",
+    "options": [
+      { "text": "Feeling appreciated for who I am.", "code": "W" },
+      { "text": "Sharing meaningful and unique moments.", "code": "Q" },
+      { "text": "Receiving gifts that show my partner's love.", "code": "G" },
+      { "text": "Having my partner make life a bit easier for me.", "code": "S" },
+      { "text": "Physical closeness and affection.", "code": "T" }
+    ]
+  },
+  {
+    "id": 9,
+    "question": "What kind of surprise would you most like to receive?",
+    "options": [
+      { "text": "A love letter or heartfelt message.", "code": "W" },
+      { "text": "A special plan for us to spend the day together.", "code": "Q" },
+      { "text": "A meaningful or thoughtful gift.", "code": "G" },
+      { "text": "A gesture of help without me asking.", "code": "S" },
+      { "text": "A long, heartfelt hug.", "code": "T" }
+    ]
+  },
+  {
+    "id": 10,
+    "question": "How would you prefer your partner show their love?",
+    "options": [
+      { "text": "By expressing it in words.", "code": "W" },
+      { "text": "By dedicating time and attention to me.", "code": "Q" },
+      { "text": "By giving me gifts.", "code": "G" },
+      { "text": "By helping me during tough times.", "code": "S" },
+      { "text": "By being physically affectionate.", "code": "T" }
+    ]
+  },
+  {
+    "id": 11,
+    "question": "What's most important to you during an argument?",
+    "options": [
+      { "text": "Hearing words of support and understanding.", "code": "W" },
+      { "text": "Having my partner's full attention.", "code": "Q" },
+      { "text": "Being offered something special to make amends.", "code": "G" },
+      { "text": "Having them help me find a practical solution.", "code": "S" },
+      { "text": "Being hugged or physically comforted.", "code": "T" }
+    ]
+  },
+  {
+    "id": 12,
+    "question": "What makes you feel most connected to your partner?",
+    "options": [
+      { "text": "Kind words and compliments.", "code": "W" },
+      { "text": "Spending special time together.", "code": "Q" },
+      { "text": "Receiving surprise gifts or tokens.", "code": "G" },
+      { "text": "Having my partner's support in my activities.", "code": "S" },
+      { "text": "Physical touch and closeness.", "code": "T" }
+    ]
+  },
+  {
+    "id": 13,
+    "question": "What do you most like to receive from your partner on an average day?",
+    "options": [
+      { "text": "A sweet message expressing their love.", "code": "W" },
+      { "text": "Knowing they're available to spend time with me.", "code": "Q" },
+      { "text": "A small gift or thoughtful gesture.", "code": "G" },
+      { "text": "Help with something I need done.", "code": "S" },
+      { "text": "A warm hug.", "code": "T" }
+    ]
+  },
+  {
+    "id": 14,
+    "question": "What makes you feel that your partner really cares about you?",
+    "options": [
+      { "text": "Hearing them say so with words.", "code": "W" },
+      { "text": "Being there during important moments.", "code": "Q" },
+      { "text": "Giving me a meaningful gift.", "code": "G" },
+      { "text": "Helping me with something when I need it.", "code": "S" },
+      { "text": "Being affectionate and touchy.", "code": "T" }
+    ]
+  },
+  {
+    "id": 15,
+    "question": "What do you prefer as support during a tough time?",
+    "options": [
+      { "text": "Words of encouragement and comfort.", "code": "W" },
+      { "text": "Having my partner by my side.", "code": "Q" },
+      { "text": "Receiving a thoughtful gift.", "code": "G" },
+      { "text": "Being helped with whatever I need at that moment.", "code": "S" },
+      { "text": "A hug or comforting touch.", "code": "T" }
+    ]
+  }
+]

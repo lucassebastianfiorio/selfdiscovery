@@ -1,0 +1,1102 @@
+[
+  {
+    "id": 1,
+    "optionA": {
+      "text": "tells me how proud they are of me",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "puts the phone away to be present with me",
+      "code": "Q"
+    }
+  },
+  {
+    "id": 2,
+    "optionA": {
+      "text": "compliments me in front of others",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "sits down to talk with me, unhurried",
+      "code": "Q"
+    }
+  },
+  {
+    "id": 3,
+    "optionA": {
+      "text": "sends me a sweet message in the middle of the day",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "plans a whole afternoon just to be together",
+      "code": "Q"
+    }
+  },
+  {
+    "id": 4,
+    "optionA": {
+      "text": "says \"I admire you\" without being asked",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "joins me in something I like, even if it's not really their thing",
+      "code": "Q"
+    }
+  },
+  {
+    "id": 5,
+    "optionA": {
+      "text": "acknowledges my effort out loud",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "prioritizes spending time with me over other plans",
+      "code": "Q"
+    }
+  },
+  {
+    "id": 6,
+    "optionA": {
+      "text": "tells me I matter to them",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "stays up late talking with me",
+      "code": "Q"
+    }
+  },
+  {
+    "id": 7,
+    "optionA": {
+      "text": "sends me a note with sincere words",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "cancels other plans to be with me",
+      "code": "Q"
+    }
+  },
+  {
+    "id": 8,
+    "optionA": {
+      "text": "thanks me out loud for something I did",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "suggests a day trip together",
+      "code": "Q"
+    }
+  },
+  {
+    "id": 9,
+    "optionA": {
+      "text": "tells me what they like about me unprompted",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "puts the phone down and looks me in the eyes when I talk",
+      "code": "Q"
+    }
+  },
+  {
+    "id": 10,
+    "optionA": {
+      "text": "congratulates me on my achievements, big or small",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "chooses to spend the night with me instead of going out with friends",
+      "code": "Q"
+    }
+  },
+  {
+    "id": 11,
+    "optionA": {
+      "text": "tells me how much they value what I do",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "takes care of a household task without being asked",
+      "code": "S"
+    }
+  },
+  {
+    "id": 12,
+    "optionA": {
+      "text": "gives me an unexpected compliment",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "makes me something to eat when I'm busy",
+      "code": "S"
+    }
+  },
+  {
+    "id": 13,
+    "optionA": {
+      "text": "tells me they trust me",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "solves a practical problem before I even notice it",
+      "code": "S"
+    }
+  },
+  {
+    "id": 14,
+    "optionA": {
+      "text": "acknowledges my effort at work or school",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "offers to run an errand that's mine to do",
+      "code": "S"
+    }
+  },
+  {
+    "id": 15,
+    "optionA": {
+      "text": "offers words of encouragement when I'm down",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "helps me with something heavy without complaining",
+      "code": "S"
+    }
+  },
+  {
+    "id": 16,
+    "optionA": {
+      "text": "explicitly says \"I love you\"",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "organizes something logistical to make my life easier",
+      "code": "S"
+    }
+  },
+  {
+    "id": 17,
+    "optionA": {
+      "text": "writes me something sweet before bed",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "wakes up early to get everything ready",
+      "code": "S"
+    }
+  },
+  {
+    "id": 18,
+    "optionA": {
+      "text": "tells me they're grateful to have me",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "handles an errand or call I had pending",
+      "code": "S"
+    }
+  },
+  {
+    "id": 19,
+    "optionA": {
+      "text": "encourages me with words when I doubt myself",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "fixes something broken at home without being asked",
+      "code": "S"
+    }
+  },
+  {
+    "id": 20,
+    "optionA": {
+      "text": "tells me how proud they are of my decisions",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "keeps doing something useful even when tired",
+      "code": "S"
+    }
+  },
+  {
+    "id": 21,
+    "optionA": {
+      "text": "tells me I matter to them",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "hugs me tightly when they get home",
+      "code": "T"
+    }
+  },
+  {
+    "id": 22,
+    "optionA": {
+      "text": "says loving words before bed",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "holds my hand while we walk",
+      "code": "T"
+    }
+  },
+  {
+    "id": 23,
+    "optionA": {
+      "text": "compliments me in front of others",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "seeks me out to sit close on the couch",
+      "code": "T"
+    }
+  },
+  {
+    "id": 24,
+    "optionA": {
+      "text": "sends me sweet messages during the day",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "gives me a kiss goodbye, even a quick one",
+      "code": "T"
+    }
+  },
+  {
+    "id": 25,
+    "optionA": {
+      "text": "tells me what they admire about me",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "hugs me from behind while I cook",
+      "code": "T"
+    }
+  },
+  {
+    "id": 26,
+    "optionA": {
+      "text": "acknowledges my achievements out loud",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "strokes my hair or back unprompted",
+      "code": "T"
+    }
+  },
+  {
+    "id": 27,
+    "optionA": {
+      "text": "says \"I'm proud of you\"",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "seeks physical contact as a way of saying \"I'm here\"",
+      "code": "T"
+    }
+  },
+  {
+    "id": 28,
+    "optionA": {
+      "text": "thanks me with sincere words",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "hugs me after a bad day, without saying anything",
+      "code": "T"
+    }
+  },
+  {
+    "id": 29,
+    "optionA": {
+      "text": "tells me they fully trust me",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "comes physically closer when we're sad",
+      "code": "T"
+    }
+  },
+  {
+    "id": 30,
+    "optionA": {
+      "text": "speaks to me warmly even when rushed",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "holds my hand during difficult moments",
+      "code": "T"
+    }
+  },
+  {
+    "id": 31,
+    "optionA": {
+      "text": "says something sweet unprompted",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "brings me something small they know I like",
+      "code": "G"
+    }
+  },
+  {
+    "id": 32,
+    "optionA": {
+      "text": "writes me a note with sincere words",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "surprises me with a symbolic gift",
+      "code": "G"
+    }
+  },
+  {
+    "id": 33,
+    "optionA": {
+      "text": "compliments how I handled a situation",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "buys me something I mentioned in passing a while back",
+      "code": "G"
+    }
+  },
+  {
+    "id": 34,
+    "optionA": {
+      "text": "tells me what they value about me",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "brings my favorite food or coffee unannounced",
+      "code": "G"
+    }
+  },
+  {
+    "id": 35,
+    "optionA": {
+      "text": "explicitly thanks me for something I did",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "gives me something handmade",
+      "code": "G"
+    }
+  },
+  {
+    "id": 36,
+    "optionA": {
+      "text": "tells me they're happy to have me around",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "surprises me with a small gift on an ordinary day",
+      "code": "G"
+    }
+  },
+  {
+    "id": 37,
+    "optionA": {
+      "text": "gives me an unexpected compliment",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "brings me a gift \"just because,\" no special occasion",
+      "code": "G"
+    }
+  },
+  {
+    "id": 38,
+    "optionA": {
+      "text": "acknowledges my effort with words",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "gives me something that represents a shared memory",
+      "code": "G"
+    }
+  },
+  {
+    "id": 39,
+    "optionA": {
+      "text": "explicitly says \"I love you\"",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "gives me something related to one of my hobbies",
+      "code": "G"
+    }
+  },
+  {
+    "id": 40,
+    "optionA": {
+      "text": "encourages me with words when I need it",
+      "code": "W"
+    },
+    "optionB": {
+      "text": "brings me a small gift after a bad day",
+      "code": "G"
+    }
+  },
+  {
+    "id": 41,
+    "optionA": {
+      "text": "sits down to talk with me without distractions",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "takes care of something from my to-do list",
+      "code": "S"
+    }
+  },
+  {
+    "id": 42,
+    "optionA": {
+      "text": "prioritizes time with me over other plans",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "solves a practical problem without being asked",
+      "code": "S"
+    }
+  },
+  {
+    "id": 43,
+    "optionA": {
+      "text": "plans an outing just to be together",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "offers to run an errand that's mine to do",
+      "code": "S"
+    }
+  },
+  {
+    "id": 44,
+    "optionA": {
+      "text": "puts the phone away to be present with me",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "makes me something to eat when I'm busy",
+      "code": "S"
+    }
+  },
+  {
+    "id": 45,
+    "optionA": {
+      "text": "chooses to stay in with me instead of going out with friends",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "fixes something at home without being asked",
+      "code": "S"
+    }
+  },
+  {
+    "id": 46,
+    "optionA": {
+      "text": "suggests a simple plan just to be together",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "wakes up early to get everything ready",
+      "code": "S"
+    }
+  },
+  {
+    "id": 47,
+    "optionA": {
+      "text": "dedicates a whole afternoon just to me",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "handles an errand I had pending",
+      "code": "S"
+    }
+  },
+  {
+    "id": 48,
+    "optionA": {
+      "text": "joins me in doing something I like",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "helps me with something heavy without complaining",
+      "code": "S"
+    }
+  },
+  {
+    "id": 49,
+    "optionA": {
+      "text": "cancels other plans to be with me",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "organizes something logistical to make my day easier",
+      "code": "S"
+    }
+  },
+  {
+    "id": 50,
+    "optionA": {
+      "text": "looks me in the eyes when I talk, no distractions",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "takes care of a task without needing to be asked twice",
+      "code": "S"
+    }
+  },
+  {
+    "id": 51,
+    "optionA": {
+      "text": "sits down to talk with me, unhurried",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "hugs me tightly when they get home",
+      "code": "T"
+    }
+  },
+  {
+    "id": 52,
+    "optionA": {
+      "text": "sets aside time just to be together",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "holds my hand while we walk",
+      "code": "T"
+    }
+  },
+  {
+    "id": 53,
+    "optionA": {
+      "text": "puts the phone away when we're together",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "seeks me out to sit close on the couch",
+      "code": "T"
+    }
+  },
+  {
+    "id": 54,
+    "optionA": {
+      "text": "suggests a simple plan to spend time together",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "gives me a kiss goodbye",
+      "code": "T"
+    }
+  },
+  {
+    "id": 55,
+    "optionA": {
+      "text": "prioritizes being with me over other commitments",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "hugs me without saying anything after a bad day",
+      "code": "T"
+    }
+  },
+  {
+    "id": 56,
+    "optionA": {
+      "text": "plans a whole afternoon together",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "strokes my hair or back",
+      "code": "T"
+    }
+  },
+  {
+    "id": 57,
+    "optionA": {
+      "text": "cancels other plans to stay with me",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "seeks physical contact as a way of saying \"I'm here\"",
+      "code": "T"
+    }
+  },
+  {
+    "id": 58,
+    "optionA": {
+      "text": "joins me in doing something I like",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "comes physically closer when I'm sad",
+      "code": "T"
+    }
+  },
+  {
+    "id": 59,
+    "optionA": {
+      "text": "chooses to spend the night with me instead of going out",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "holds my hand during difficult moments",
+      "code": "T"
+    }
+  },
+  {
+    "id": 60,
+    "optionA": {
+      "text": "looks me in the eyes when I talk",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "hugs me from behind while I do something",
+      "code": "T"
+    }
+  },
+  {
+    "id": 61,
+    "optionA": {
+      "text": "sits down to talk with me without distractions",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "brings me something small they know I like",
+      "code": "G"
+    }
+  },
+  {
+    "id": 62,
+    "optionA": {
+      "text": "dedicates a whole afternoon to being together",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "surprises me with a symbolic gift",
+      "code": "G"
+    }
+  },
+  {
+    "id": 63,
+    "optionA": {
+      "text": "suggests a simple plan just for us",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "buys me something I mentioned in passing",
+      "code": "G"
+    }
+  },
+  {
+    "id": 64,
+    "optionA": {
+      "text": "puts the phone away to be present",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "brings my favorite food unannounced",
+      "code": "G"
+    }
+  },
+  {
+    "id": 65,
+    "optionA": {
+      "text": "prioritizes being with me over other plans",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "gives me something handmade",
+      "code": "G"
+    }
+  },
+  {
+    "id": 66,
+    "optionA": {
+      "text": "cancels a commitment to stay with me",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "surprises me with a small gift on an ordinary day",
+      "code": "G"
+    }
+  },
+  {
+    "id": 67,
+    "optionA": {
+      "text": "joins me in doing something I like",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "brings me a gift \"just because\"",
+      "code": "G"
+    }
+  },
+  {
+    "id": 68,
+    "optionA": {
+      "text": "plans a day trip together",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "gives me something that represents a shared memory",
+      "code": "G"
+    }
+  },
+  {
+    "id": 69,
+    "optionA": {
+      "text": "chooses to spend the night with me instead of going out",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "gives me something related to one of my hobbies",
+      "code": "G"
+    }
+  },
+  {
+    "id": 70,
+    "optionA": {
+      "text": "looks me in the eyes when I talk, no distractions",
+      "code": "Q"
+    },
+    "optionB": {
+      "text": "brings me a small gift after a bad day",
+      "code": "G"
+    }
+  },
+  {
+    "id": 71,
+    "optionA": {
+      "text": "takes care of something from my to-do list",
+      "code": "S"
+    },
+    "optionB": {
+      "text": "hugs me tightly when they get home",
+      "code": "T"
+    }
+  },
+  {
+    "id": 72,
+    "optionA": {
+      "text": "solves a practical problem without being asked",
+      "code": "S"
+    },
+    "optionB": {
+      "text": "holds my hand while we walk",
+      "code": "T"
+    }
+  },
+  {
+    "id": 73,
+    "optionA": {
+      "text": "makes me something to eat when I'm busy",
+      "code": "S"
+    },
+    "optionB": {
+      "text": "seeks me out to sit close",
+      "code": "T"
+    }
+  },
+  {
+    "id": 74,
+    "optionA": {
+      "text": "fixes something at home without being asked",
+      "code": "S"
+    },
+    "optionB": {
+      "text": "gives me a kiss goodbye",
+      "code": "T"
+    }
+  },
+  {
+    "id": 75,
+    "optionA": {
+      "text": "offers to run an errand that's mine to do",
+      "code": "S"
+    },
+    "optionB": {
+      "text": "hugs me without saying anything after a bad day",
+      "code": "T"
+    }
+  },
+  {
+    "id": 76,
+    "optionA": {
+      "text": "handles an errand I had pending",
+      "code": "S"
+    },
+    "optionB": {
+      "text": "strokes my hair or back",
+      "code": "T"
+    }
+  },
+  {
+    "id": 77,
+    "optionA": {
+      "text": "helps me with something heavy without complaining",
+      "code": "S"
+    },
+    "optionB": {
+      "text": "seeks physical contact as a way of saying \"I'm here\"",
+      "code": "T"
+    }
+  },
+  {
+    "id": 78,
+    "optionA": {
+      "text": "organizes something logistical to make my day easier",
+      "code": "S"
+    },
+    "optionB": {
+      "text": "comes physically closer when I'm sad",
+      "code": "T"
+    }
+  },
+  {
+    "id": 79,
+    "optionA": {
+      "text": "wakes up early to get everything ready",
+      "code": "S"
+    },
+    "optionB": {
+      "text": "holds my hand during difficult moments",
+      "code": "T"
+    }
+  },
+  {
+    "id": 80,
+    "optionA": {
+      "text": "takes care of a task without needing to be asked twice",
+      "code": "S"
+    },
+    "optionB": {
+      "text": "hugs me from behind while I do something",
+      "code": "T"
+    }
+  },
+  {
+    "id": 81,
+    "optionA": {
+      "text": "takes care of something from my to-do list",
+      "code": "S"
+    },
+    "optionB": {
+      "text": "brings me something small they know I like",
+      "code": "G"
+    }
+  },
+  {
+    "id": 82,
+    "optionA": {
+      "text": "solves a practical problem without being asked",
+      "code": "S"
+    },
+    "optionB": {
+      "text": "surprises me with a symbolic gift",
+      "code": "G"
+    }
+  },
+  {
+    "id": 83,
+    "optionA": {
+      "text": "makes me something to eat when I'm busy",
+      "code": "S"
+    },
+    "optionB": {
+      "text": "buys me something I mentioned in passing",
+      "code": "G"
+    }
+  },
+  {
+    "id": 84,
+    "optionA": {
+      "text": "fixes something at home without being asked",
+      "code": "S"
+    },
+    "optionB": {
+      "text": "brings my favorite food unannounced",
+      "code": "G"
+    }
+  },
+  {
+    "id": 85,
+    "optionA": {
+      "text": "offers to run an errand that's mine to do",
+      "code": "S"
+    },
+    "optionB": {
+      "text": "gives me something handmade",
+      "code": "G"
+    }
+  },
+  {
+    "id": 86,
+    "optionA": {
+      "text": "handles an errand I had pending",
+      "code": "S"
+    },
+    "optionB": {
+      "text": "surprises me with a small gift on an ordinary day",
+      "code": "G"
+    }
+  },
+  {
+    "id": 87,
+    "optionA": {
+      "text": "helps me with something heavy without complaining",
+      "code": "S"
+    },
+    "optionB": {
+      "text": "brings me a gift \"just because\"",
+      "code": "G"
+    }
+  },
+  {
+    "id": 88,
+    "optionA": {
+      "text": "organizes something logistical to make my day easier",
+      "code": "S"
+    },
+    "optionB": {
+      "text": "gives me something that represents a shared memory",
+      "code": "G"
+    }
+  },
+  {
+    "id": 89,
+    "optionA": {
+      "text": "wakes up early to get everything ready",
+      "code": "S"
+    },
+    "optionB": {
+      "text": "gives me something related to one of my hobbies",
+      "code": "G"
+    }
+  },
+  {
+    "id": 90,
+    "optionA": {
+      "text": "takes care of a task without needing to be asked twice",
+      "code": "S"
+    },
+    "optionB": {
+      "text": "brings me a small gift after a bad day",
+      "code": "G"
+    }
+  },
+  {
+    "id": 91,
+    "optionA": {
+      "text": "hugs me tightly when they get home",
+      "code": "T"
+    },
+    "optionB": {
+      "text": "brings me something small they know I like",
+      "code": "G"
+    }
+  },
+  {
+    "id": 92,
+    "optionA": {
+      "text": "holds my hand while we walk",
+      "code": "T"
+    },
+    "optionB": {
+      "text": "surprises me with a symbolic gift",
+      "code": "G"
+    }
+  },
+  {
+    "id": 93,
+    "optionA": {
+      "text": "seeks me out to sit close on the couch",
+      "code": "T"
+    },
+    "optionB": {
+      "text": "buys me something I mentioned in passing",
+      "code": "G"
+    }
+  },
+  {
+    "id": 94,
+    "optionA": {
+      "text": "gives me a kiss goodbye",
+      "code": "T"
+    },
+    "optionB": {
+      "text": "brings my favorite food unannounced",
+      "code": "G"
+    }
+  },
+  {
+    "id": 95,
+    "optionA": {
+      "text": "hugs me without saying anything after a bad day",
+      "code": "T"
+    },
+    "optionB": {
+      "text": "gives me something handmade",
+      "code": "G"
+    }
+  },
+  {
+    "id": 96,
+    "optionA": {
+      "text": "strokes my hair or back",
+      "code": "T"
+    },
+    "optionB": {
+      "text": "surprises me with a small gift on an ordinary day",
+      "code": "G"
+    }
+  },
+  {
+    "id": 97,
+    "optionA": {
+      "text": "seeks physical contact as a way of saying \"I'm here\"",
+      "code": "T"
+    },
+    "optionB": {
+      "text": "brings me a gift \"just because\"",
+      "code": "G"
+    }
+  },
+  {
+    "id": 98,
+    "optionA": {
+      "text": "comes physically closer when I'm sad",
+      "code": "T"
+    },
+    "optionB": {
+      "text": "gives me something that represents a shared memory",
+      "code": "G"
+    }
+  },
+  {
+    "id": 99,
+    "optionA": {
+      "text": "holds my hand during difficult moments",
+      "code": "T"
+    },
+    "optionB": {
+      "text": "gives me something related to one of my hobbies",
+      "code": "G"
+    }
+  },
+  {
+    "id": 100,
+    "optionA": {
+      "text": "hugs me from behind while I do something",
+      "code": "T"
+    },
+    "optionB": {
+      "text": "brings me a small gift after a bad day",
+      "code": "G"
+    }
+  }
+]
