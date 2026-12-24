@@ -84,13 +84,15 @@ final class MercadoPagoProGateway implements PaymentGatewayInterface
     }
 
     /**
-     * Verifies MercadoPago x-signature header when webhook secret is configured.
+     * Verifies MercadoPago x-signature header with replay protection.
+     * In live mode, fails closed if webhook secret is missing.
      */
     public function verifyWebhookSignature(string $xSignature, string $xRequestId, string $dataId): bool
     {
         $secret = $this->webhookSecret();
+        $mode = (string)Settings::get('mp_mode', 'sandbox');
         if ($secret === '') {
-            return true; // If not configured, we still strictly verify via GET /v1/payments/{id}
+            return $mode !== 'live';
         }
         if ($xSignature === '') {
             return false;
@@ -108,7 +110,13 @@ final class MercadoPagoProGateway implements PaymentGatewayInterface
                 }
             }
         }
-        if ($ts === '' || $v1 === '') {
+        if ($ts === '' || $v1 === '' || !ctype_digit($ts)) {
+            return false;
+        }
+
+        // Replay protection: 5 minute tolerance (handles ms or s timestamps)
+        $tsSec = strlen($ts) > 10 ? (int)floor(((int)$ts) / 1000) : (int)$ts;
+        if (abs(time() - $tsSec) > 300) {
             return false;
         }
 

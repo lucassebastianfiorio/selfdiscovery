@@ -174,7 +174,22 @@ final class Request
 
     public function ip(): string
     {
-        return (string)($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
+        $remoteAddr = (string)($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
+        $trusted = App::getInstance()->config('app.trusted_proxies', ['127.0.0.1', '::1']);
+        if (is_array($trusted) && in_array($remoteAddr, $trusted, true)) {
+            $cfIp = trim((string)($_SERVER['HTTP_CF_CONNECTING_IP'] ?? ''));
+            if ($cfIp !== '' && filter_var($cfIp, FILTER_VALIDATE_IP) !== false) {
+                return $cfIp;
+            }
+            $xff = trim((string)($_SERVER['HTTP_X_FORWARDED_FOR'] ?? ''));
+            if ($xff !== '') {
+                $first = trim(explode(',', $xff)[0]);
+                if ($first !== '' && filter_var($first, FILTER_VALIDATE_IP) !== false) {
+                    return $first;
+                }
+            }
+        }
+        return $remoteAddr;
     }
 
     public function ipHash(): string

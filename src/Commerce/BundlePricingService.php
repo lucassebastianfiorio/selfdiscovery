@@ -94,16 +94,22 @@ final class BundlePricingService
         ];
     }
 
+    /** @var array<int, ?array> */
+    private static array $singleProductCache = [];
+
     private static function findSingleItemPrice(int $testId, string $currency): float
     {
-        $row = Database::fetchOne(
-            "SELECT p.*
-             FROM products p
-             INNER JOIN product_items pi ON pi.product_id = p.id
-             WHERE p.product_type = 'single_test' AND pi.item_type = 'test_full_report' AND pi.target_id = ?
-             ORDER BY p.id ASC LIMIT 1",
-            [$testId]
-        );
+        if (!array_key_exists($testId, self::$singleProductCache)) {
+            self::$singleProductCache[$testId] = Database::fetchOne(
+                "SELECT p.*
+                 FROM products p
+                 INNER JOIN product_items pi ON pi.product_id = p.id
+                 WHERE p.product_type = 'single_test' AND pi.item_type = 'test_full_report' AND pi.target_id = ?
+                 ORDER BY p.id ASC LIMIT 1",
+                [$testId]
+            );
+        }
+        $row = self::$singleProductCache[$testId];
         if ($row === null) {
             return 0.0;
         }

@@ -144,7 +144,7 @@ $isEs = $lang === 'es';
         <?php if (!empty($test['intro_html']) || !empty($test['objective_text']) || !empty($test['instructions_text'])): ?>
             <div class="card" style="margin-bottom: var(--space-6);">
                 <?php if (!empty($test['intro_html'])): ?>
-                    <?php echo strip_tags((string)$test['intro_html'], '<p><strong><em><ul><li><br>'); ?>
+                    <?php echo Security::sanitizeHtml((string)$test['intro_html']); ?>
                 <?php endif; ?>
                 <?php if (!empty($test['objective_text'])): ?>
                     <p class="body-sm" style="margin: var(--space-3) 0 0;"><strong><?php echo $isEs ? 'Objetivo:' : 'Objective:'; ?></strong> <?php echo Security::e((string)$test['objective_text']); ?></p>

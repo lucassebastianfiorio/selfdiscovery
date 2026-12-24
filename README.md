@@ -74,3 +74,4 @@ Plataforma web **standalone, multi-test y bilingüe (ES / EN)** para evaluacione
 
 - `main`: rama estable de producción.
 - `develop`: rama de integración y desarrollo activo.
+

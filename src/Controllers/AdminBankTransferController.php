@@ -113,9 +113,11 @@ final class AdminBankTransferController
 
         header('X-Content-Type-Options: nosniff');
         header('X-Frame-Options: SAMEORIGIN');
+        header("Content-Security-Policy: default-src 'none'; sandbox");
         header('Cache-Control: private, no-store, max-age=0');
         header('Content-Type: ' . $mime);
-        header('Content-Disposition: inline; filename="receipt-' . $id . '.' . pathinfo($safeFile, PATHINFO_EXTENSION) . '"');
+        $disp = $mime === 'application/pdf' ? 'attachment' : 'inline';
+        header('Content-Disposition: ' . $disp . '; filename="receipt-' . $id . '.' . pathinfo($safeFile, PATHINFO_EXTENSION) . '"');
         header('Content-Length: ' . (string)filesize($fullPath));
         readfile($fullPath);
         exit;
@@ -246,6 +248,7 @@ final class AdminBankTransferController
     public function notificationsPoll(Request $request): void
     {
         $admin = AuthService::currentUser();
+        Security::releaseSessionLock();
         if ($admin === null || !PermissionService::can($admin, 'admin.orders.manage')) {
             Response::json(['ok' => false, 'error' => 'Forbidden'], 403);
         }

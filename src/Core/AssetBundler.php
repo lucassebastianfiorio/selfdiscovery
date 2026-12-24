@@ -17,14 +17,31 @@ final class AssetBundler
         'evaluation.css',
     ];
 
+    private const ADMIN_CSS = [
+        'tokens.css',
+        'base.css',
+        'components.css',
+        'admin.css',
+    ];
+
     public static function publicCssUrl(): string
+    {
+        return self::buildCssBundle(self::PUBLIC_CSS, 'bundle.min.css');
+    }
+
+    public static function adminCssUrl(): string
+    {
+        return self::buildCssBundle(self::ADMIN_CSS, 'admin.bundle.min.css');
+    }
+
+    private static function buildCssBundle(array $files, string $targetName): string
     {
         $app = App::getInstance();
         $cssDir = $app->rootPath('public/assets/css');
-        $bundleFile = $cssDir . '/bundle.min.css';
+        $bundleFile = $cssDir . '/' . $targetName;
 
         $latestMtime = 0;
-        foreach (self::PUBLIC_CSS as $f) {
+        foreach ($files as $f) {
             $path = $cssDir . '/' . $f;
             if (is_file($path)) {
                 $mt = (int)filemtime($path);
@@ -37,7 +54,7 @@ final class AssetBundler
         $bundleMtime = is_file($bundleFile) ? (int)filemtime($bundleFile) : 0;
         if ($bundleMtime < $latestMtime || $bundleMtime === 0) {
             $combined = '';
-            foreach (self::PUBLIC_CSS as $f) {
+            foreach ($files as $f) {
                 $path = $cssDir . '/' . $f;
                 if (is_file($path)) {
                     $combined .= "\n" . (string)file_get_contents($path);
@@ -47,7 +64,7 @@ final class AssetBundler
             @file_put_contents($bundleFile, $minified, LOCK_EX);
         }
 
-        return $app->asset('css/bundle.min.css');
+        return $app->asset('css/' . $targetName);
     }
 
     private static function minifyCss(string $css): string

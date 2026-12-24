@@ -296,6 +296,7 @@ final class AdminController
     public function editVersion(Request $request): void
     {
         $admin = AuthService::requireAdmin($request);
+        PermissionService::requireCapability($admin, 'admin.tests.manage');
         $versionId = (int)$request->param('id', '0');
         $version = Database::fetchOne(
             'SELECT tv.*, t.slug, t.is_active AS test_active, t.supports_partner
@@ -340,6 +341,7 @@ final class AdminController
     public function addDimension(Request $request): void
     {
         $admin = AuthService::requireAdmin($request);
+        PermissionService::requireCapability($admin, 'admin.methodology.manage');
         $this->assertCsrf($request);
         $versionId = (int)$request->param('id', '0');
 
@@ -372,6 +374,7 @@ final class AdminController
     public function addQuestion(Request $request): void
     {
         $admin = AuthService::requireAdmin($request);
+        PermissionService::requireCapability($admin, 'admin.questions.manage');
         $this->assertCsrf($request);
         $versionId = (int)$request->param('id', '0');
 
@@ -422,6 +425,7 @@ final class AdminController
     public function setDefaultVariant(Request $request): void
     {
         $admin = AuthService::requireAdmin($request);
+        PermissionService::requireCapability($admin, 'admin.modalities.manage');
         $this->assertCsrf($request);
         $versionId = (int)$request->param('id', '0');
         $variantId = (int)$request->input('variant_id', 0);
@@ -449,6 +453,7 @@ final class AdminController
     public function cloneDraft(Request $request): void
     {
         $admin = AuthService::requireAdmin($request);
+        PermissionService::requireCapability($admin, 'admin.tests.manage');
         $this->assertCsrf($request);
         $sourceId = (int)$request->param('id', '0');
         $newId = VersionManager::cloneToDraft($sourceId, (int)$admin['id']);
@@ -460,6 +465,7 @@ final class AdminController
     public function publishVersion(Request $request): void
     {
         $admin = AuthService::requireAdmin($request);
+        PermissionService::requireCapability($admin, 'admin.tests.manage');
         $this->assertCsrf($request);
         $versionId = (int)$request->param('id', '0');
 
@@ -468,6 +474,7 @@ final class AdminController
             Security::flash('error', 'Cannot publish: ' . implode(' | ', $res['errors']));
         } else {
             AuditService::log((int)$admin['id'], 'version_published', 'test_version', $versionId, $request->ipHash());
+            Cache::deleteFile('sitemap_xml');
             Security::flash('success', 'Version published successfully.');
         }
         Response::redirect(App::getInstance()->url('/admin/versions/' . $versionId));
@@ -653,6 +660,7 @@ final class AdminController
             }
         });
 
+        \App\Commerce\CatalogService::invalidateCache();
         AuditService::log((int)$admin['id'], $productId > 0 ? 'product_saved' : 'product_created', 'product', $productId, $request->ipHash(), ['slug' => $slug]);
         Security::flash('success', $lang === 'es' ? 'Producto guardado correctamente.' : 'Product saved successfully.');
         Response::redirect(App::getInstance()->url('/admin/products', $lang));
@@ -676,6 +684,7 @@ final class AdminController
             AuditService::log((int)$admin['id'], 'product_deleted', 'product', $id, $request->ipHash());
             Security::flash('success', $lang === 'es' ? 'Producto eliminado.' : 'Product deleted.');
         }
+        \App\Commerce\CatalogService::invalidateCache();
         Response::redirect(App::getInstance()->url('/admin/products', $lang));
     }
 
@@ -940,7 +949,9 @@ final class AdminController
 
     public function exportAnalyticsCsv(Request $request): void
     {
-        AuthService::requireAdmin($request);
+        $admin = AuthService::requireAdmin($request);
+        PermissionService::requireCapability($admin, 'admin.analytics.view');
+        Security::releaseSessionLock();
         $days = max(1, min(365, (int)$request->query('days', 30)));
         $since = gmdate('Y-m-d H:i:s', time() - ($days * 86400));
         $rows = Database::fetchAll(
@@ -949,12 +960,30 @@ final class AdminController
             [$since]
         );
 
+        $safeCsv = static function (mixed $val): string {
+            $s = (string)($val ?? '');
+            if ($s !== '' && in_array($s[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+                return "'" . $s;
+            }
+            return $s;
+        };
+
+        Response::sendSecurityHeaders();
+        Response::sendNoCacheHeaders(true);
         header('Content-Type: text/csv; charset=UTF-8');
         header('Content-Disposition: attachment; filename="analytics-' . gmdate('Y-m-d') . '.csv"');
         $out = fopen('php://output', 'w');
         fputcsv($out, ['event_name', 'test_id', 'variant_id', 'product_id', 'gateway', 'lang', 'created_at']);
         foreach ($rows as $r) {
-            fputcsv($out, [$r['event_name'], $r['test_id'], $r['variant_id'], $r['product_id'], $r['gateway'], $r['lang'], $r['created_at']]);
+            fputcsv($out, [
+                $safeCsv($r['event_name']),
+                $safeCsv($r['test_id']),
+                $safeCsv($r['variant_id']),
+                $safeCsv($r['product_id']),
+                $safeCsv($r['gateway']),
+                $safeCsv($r['lang']),
+                $safeCsv($r['created_at']),
+            ]);
         }
         fclose($out);
         exit;
@@ -963,6 +992,7 @@ final class AdminController
     public function settings(Request $request): void
     {
         $admin = AuthService::requireAdmin($request);
+        PermissionService::requireCapability($admin, 'admin.settings.manage');
         $section = (string)$request->query('section', 'stripe');
         if (!in_array($section, ['stripe', 'mercadopago', 'bank_transfer', 'smtp', 'system', 'audit'], true)) {
             $section = 'stripe';
@@ -981,6 +1011,7 @@ final class AdminController
     public function saveSettings(Request $request): void
     {
         $admin = AuthService::requireAdmin($request);
+        PermissionService::requireCapability($admin, 'admin.settings.manage');
         $this->assertCsrf($request);
 
         $plainKeys = [
@@ -1020,7 +1051,8 @@ final class AdminController
 
     public function testGateways(Request $request): void
     {
-        AuthService::requireAdmin($request);
+        $admin = AuthService::requireAdmin($request);
+        PermissionService::requireCapability($admin, 'admin.settings.manage');
         $this->assertCsrf($request);
         $which = $request->string('gateway');
 
@@ -1364,6 +1396,7 @@ final class AdminController
             );
         });
 
+        \App\Commerce\CatalogService::invalidateCache();
         AuditService::log(
             (int)$admin['id'],
             'product_pricing_updated',

@@ -12,34 +12,63 @@ use App\Core\Database;
  */
 final class EntitlementService
 {
-    public static function hasEntitlement(int $userId, string $type, ?int $targetId = null): bool
-    {
-        $now = gmdate('Y-m-d H:i:s');
+    /** @var array<int, array{all:bool, tests:array<int,bool>}> */
+    private static array $userTestCache = [];
 
-        // All-Access unlocks any test_full_access / test_full_report
-        if (in_array($type, ['test_full_access', 'test_full_report'], true)) {
-            $hasAll = Database::fetchValue(
-                "SELECT id FROM user_entitlements
-                 WHERE user_id = ? AND entitlement_type = 'all_tests' AND status = 'active'
-                   AND (expires_at IS NULL OR expires_at > ?)
-                 LIMIT 1",
-                [$userId, $now]
-            );
-            if ($hasAll) {
-                return true;
-            }
-            // Match either test_full_access or legacy test_full_report
-            $row = Database::fetchValue(
-                "SELECT id FROM user_entitlements
-                 WHERE user_id = ? AND entitlement_type IN ('test_full_access','test_full_report')
-                   AND target_id = ? AND status = 'active'
-                   AND (expires_at IS NULL OR expires_at > ?)
-                 LIMIT 1",
-                [$userId, $targetId, $now]
-            );
-            return (bool)$row;
+    private static function loadUserTestAccess(int $userId): array
+    {
+        if (isset(self::$userTestCache[$userId])) {
+            return self::$userTestCache[$userId];
         }
 
+        $now = gmdate('Y-m-d H:i:s');
+        $rows = Database::fetchAll(
+            "SELECT entitlement_type, target_id
+             FROM user_entitlements
+             WHERE user_id = ? AND status = 'active'
+               AND entitlement_type IN ('all_tests', 'test_full_access', 'test_full_report')
+               AND (expires_at IS NULL OR expires_at > ?)",
+            [$userId, $now]
+        );
+
+        $hasAll = false;
+        $tests = [];
+        foreach ($rows as $r) {
+            if ($r['entitlement_type'] === 'all_tests') {
+                $hasAll = true;
+            } elseif ($r['target_id'] !== null) {
+                $tests[(int)$r['target_id']] = true;
+            }
+        }
+
+        self::$userTestCache[$userId] = ['all' => $hasAll, 'tests' => $tests];
+        return self::$userTestCache[$userId];
+    }
+
+    public static function clearMemoryCache(?int $userId = null): void
+    {
+        if ($userId === null) {
+            self::$userTestCache = [];
+        } else {
+            unset(self::$userTestCache[$userId]);
+        }
+    }
+
+    public static function hasEntitlement(int $userId, string $type, ?int $targetId = null): bool
+    {
+        // Fast memoized path for all_tests / test_full_access / test_full_report (eliminates N+1)
+        if ($type === 'all_tests') {
+            return self::loadUserTestAccess($userId)['all'];
+        }
+        if (in_array($type, ['test_full_access', 'test_full_report'], true)) {
+            $access = self::loadUserTestAccess($userId);
+            if ($access['all']) {
+                return true;
+            }
+            return $targetId !== null && isset($access['tests'][$targetId]);
+        }
+
+        $now = gmdate('Y-m-d H:i:s');
         if ($targetId === null) {
             $row = Database::fetchValue(
                 "SELECT id FROM user_entitlements
@@ -96,26 +125,13 @@ final class EntitlementService
 
     public static function ownedTestIds(int $userId): array
     {
-        $now = gmdate('Y-m-d H:i:s');
-        $hasAll = Database::fetchValue(
-            "SELECT id FROM user_entitlements
-             WHERE user_id = ? AND entitlement_type = 'all_tests' AND status = 'active'
-               AND (expires_at IS NULL OR expires_at > ?)
-             LIMIT 1",
-            [$userId, $now]
-        );
-        if ($hasAll) {
+        $access = self::loadUserTestAccess($userId);
+        if ($access['all']) {
             $all = Database::fetchAll('SELECT id FROM tests WHERE is_active = 1');
             return array_map(static fn(array $r): int => (int)$r['id'], $all);
         }
 
-        $rows = Database::fetchAll(
-            "SELECT DISTINCT target_id FROM user_entitlements
-             WHERE user_id = ? AND entitlement_type IN ('test_full_access','test_full_report') AND status = 'active'
-               AND target_id IS NOT NULL AND (expires_at IS NULL OR expires_at > ?)",
-            [$userId, $now]
-        );
-        return array_map(static fn(array $r): int => (int)$r['target_id'], $rows);
+        return array_map('intval', array_keys($access['tests']));
     }
 
     public static function grant(
@@ -148,6 +164,7 @@ final class EntitlementService
             [$userId, $type, $targetId, $modalityCode, $orderId, $grantedBy, $adminUserId, $now, $expiresAt, $now]
         );
 
+        self::clearMemoryCache($userId);
         return Database::lastInsertId();
     }
 
@@ -175,6 +192,7 @@ final class EntitlementService
             "UPDATE user_entitlements SET status = 'revoked', revoked_reason = ? WHERE id = ?",
             [substr($reason, 0, 255), $entitlementId]
         );
+        self::clearMemoryCache();
     }
 
     public static function revokeByOrder(int $orderId, string $reason): void
@@ -183,6 +201,7 @@ final class EntitlementService
             "UPDATE user_entitlements SET status = 'revoked', revoked_reason = ? WHERE source_order_id = ? AND status = 'active'",
             [substr($reason, 0, 255), $orderId]
         );
+        self::clearMemoryCache();
     }
 
     public static function listForUser(int $userId): array

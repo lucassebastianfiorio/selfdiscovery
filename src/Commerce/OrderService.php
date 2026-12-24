@@ -120,11 +120,16 @@ final class OrderService
         $now = gmdate('Y-m-d H:i:s');
         $items = Database::fetchAll('SELECT product_id, product_snapshot_json FROM order_items WHERE order_id = ?', [$orderId]);
 
-        Database::transaction(function () use ($order, $orderId, $items, $externalPaymentId, $rawEventId, $now): void {
-            Database::query(
-                "UPDATE orders SET status = 'paid', paid_at = ? WHERE id = ?",
+        $transitioned = (bool)Database::transaction(function () use ($order, $orderId, $items, $externalPaymentId, $rawEventId, $now): bool {
+            // Atomic guard: only one concurrent caller (webhook or checkout/success) can transition to 'paid'
+            $stmt = Database::query(
+                "UPDATE orders SET status = 'paid', paid_at = ? WHERE id = ? AND status != 'paid'",
                 [$now, $orderId]
             );
+            if ($stmt->rowCount() !== 1) {
+                return false;
+            }
+
             Database::query(
                 "UPDATE payments SET external_payment_id = ?, raw_event_id = COALESCE(?, raw_event_id), status = 'approved', transaction_at = ?, updated_at = ? WHERE order_id = ?",
                 [$externalPaymentId, $rawEventId, $now, $now, $orderId]
@@ -144,7 +149,12 @@ final class OrderService
                     EntitlementService::grantFromProduct((int)$order['user_id'], (int)$item['product_id'], $orderId, $grantedBy);
                 }
             }
+            return true;
         });
+
+        if (!$transitioned) {
+            return true; // Already processed concurrently
+        }
 
         $firstSnap = !empty($items[0]['product_snapshot_json']) ? (json_decode((string)$items[0]['product_snapshot_json'], true) ?: []) : [];
         $testIdFromSnap = null;

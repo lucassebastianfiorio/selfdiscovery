@@ -32,9 +32,13 @@ final class AnswerRepository
         if (!headers_sent() && (($_COOKIE[self::GUEST_COOKIE] ?? '') !== $token)) {
             $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
                 || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+            $cookiePath = \App\Core\App::getInstance()->basePath();
+            if ($cookiePath === '') {
+                $cookiePath = '/';
+            }
             setcookie(self::GUEST_COOKIE, $token, [
                 'expires'  => time() + self::GUEST_TTL,
-                'path'     => '/',
+                'path'     => $cookiePath,
                 'domain'   => '',
                 'secure'   => $isHttps,
                 'httponly' => true,
@@ -180,24 +184,46 @@ final class AnswerRepository
             [(int)$attempt['id']]
         );
 
-        // Expand multiple_choice selected_options_json if present
+        // Batch-expand multiple_choice selected_options_json in a single query (zero N+1)
+        $allMultiOptIds = [];
+        foreach ($enrichedAnswers as $row) {
+            if (!empty($row['selected_options_json'])) {
+                $optIds = json_decode((string)$row['selected_options_json'], true);
+                if (is_array($optIds)) {
+                    foreach ($optIds as $oid) {
+                        $allMultiOptIds[(int)$oid] = (int)$oid;
+                    }
+                }
+            }
+        }
+        $multiOptsById = [];
+        if (!empty($allMultiOptIds)) {
+            $idList = array_values($allMultiOptIds);
+            $ph = implode(',', array_fill(0, count($idList), '?'));
+            $multiRows = Database::fetchAll(
+                "SELECT id, dimension_code, weight, weights_json FROM test_options WHERE id IN ({$ph})",
+                $idList
+            );
+            foreach ($multiRows as $mr) {
+                $multiOptsById[(int)$mr['id']] = $mr;
+            }
+        }
+
         $expanded = [];
         foreach ($enrichedAnswers as $row) {
             if (!empty($row['selected_options_json'])) {
                 $optIds = json_decode((string)$row['selected_options_json'], true);
                 if (is_array($optIds) && !empty($optIds)) {
-                    $ph = implode(',', array_fill(0, count($optIds), '?'));
-                    $multiOpts = Database::fetchAll(
-                        "SELECT dimension_code, weight, weights_json FROM test_options WHERE id IN ({$ph})",
-                        array_map('intval', $optIds)
-                    );
-                    foreach ($multiOpts as $mo) {
-                        $expanded[] = [
-                            'dimension_code' => $mo['dimension_code'],
-                            'weight'         => $mo['weight'],
-                            'weights_json'   => $mo['weights_json'],
-                            'numeric_value'  => $row['numeric_value'],
-                        ];
+                    foreach ($optIds as $oid) {
+                        $mo = $multiOptsById[(int)$oid] ?? null;
+                        if ($mo !== null) {
+                            $expanded[] = [
+                                'dimension_code' => $mo['dimension_code'],
+                                'weight'         => $mo['weight'],
+                                'weights_json'   => $mo['weights_json'],
+                                'numeric_value'  => $row['numeric_value'],
+                            ];
+                        }
                     }
                     continue;
                 }

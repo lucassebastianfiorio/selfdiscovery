@@ -15,6 +15,7 @@ return [
         'timezone'     => 'UTC',
         'default_lang' => 'en',
         'key'          => 'CHANGE_ME_TO_64_HEX_CHARACTERS_GENERATED_BY_INSTALLER',
+        'trusted_proxies' => ['127.0.0.1', '::1'],
     ],
     'db' => [
         'host'     => '127.0.0.1',

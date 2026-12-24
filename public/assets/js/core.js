@@ -369,77 +369,104 @@
 
         let lastCount = parseInt(document.body.getAttribute('data-admin-initial-pending') || '0', 10) || 0;
         let lastTopId = 0;
+        let adminFailStreak = 0;
 
         async function pollAdminNotifications() {
-            if (document.visibilityState !== 'visible') return;
+            if (document.visibilityState !== 'visible') {
+                setTimeout(pollAdminNotifications, 15000);
+                return;
+            }
             try {
                 const res = await fetch(notifyUrl, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
-                if (!res.ok) return;
-                const data = await res.json();
-                if (!data || !data.ok) return;
+                if (!res.ok) {
+                    adminFailStreak = Math.min(adminFailStreak + 1, 5);
+                } else {
+                    const data = await res.json();
+                    if (data && data.ok) {
+                        adminFailStreak = 0;
+                        const count = Number(data.pending_transfers || 0);
+                        const latest = Array.isArray(data.latest) ? data.latest : [];
+                        const topId = latest.length > 0 ? Number(latest[0].id || 0) : 0;
 
-                const count = Number(data.pending_transfers || 0);
-                const latest = Array.isArray(data.latest) ? data.latest : [];
-                const topId = latest.length > 0 ? Number(latest[0].id || 0) : 0;
+                        if (bellEl && bellCountEl) {
+                            bellCountEl.textContent = String(count);
+                            bellEl.style.display = count > 0 ? '' : 'none';
+                            if (count > 0) {
+                                bellEl.style.borderColor = 'var(--warning-border)';
+                                bellEl.style.color = 'var(--warning-text)';
+                                bellEl.style.background = 'var(--warning-bg)';
+                            }
+                        }
+                        if (sidebarBadgeEl) {
+                            sidebarBadgeEl.textContent = String(count);
+                            sidebarBadgeEl.style.display = count > 0 ? '' : 'none';
+                        }
 
-                if (bellEl && bellCountEl) {
-                    bellCountEl.textContent = String(count);
-                    bellEl.style.display = count > 0 ? '' : 'none';
-                    if (count > 0) {
-                        bellEl.style.borderColor = 'var(--warning-border)';
-                        bellEl.style.color = 'var(--warning-text)';
-                        bellEl.style.background = 'var(--warning-bg)';
+                        if ((count > lastCount) || (lastTopId > 0 && topId > lastTopId)) {
+                            const item = latest[0];
+                            const msg = item
+                                ? `${item.order_number} · ${item.user_email} (${Number(item.amount).toFixed(2)} ${item.currency})`
+                                : '';
+                            showToast(notifyTitle, msg, 'warning', notifyCta, btUrl);
+                        }
+
+                        lastCount = count;
+                        if (topId > 0) lastTopId = topId;
                     }
                 }
-                if (sidebarBadgeEl) {
-                    sidebarBadgeEl.textContent = String(count);
-                    sidebarBadgeEl.style.display = count > 0 ? '' : 'none';
-                }
-
-                if ((count > lastCount) || (lastTopId > 0 && topId > lastTopId)) {
-                    const item = latest[0];
-                    const msg = item
-                        ? `${item.order_number} · ${item.user_email} (${Number(item.amount).toFixed(2)} ${item.currency})`
-                        : '';
-                    showToast(notifyTitle, msg, 'warning', notifyCta, btUrl);
-                }
-
-                lastCount = count;
-                if (topId > 0) lastTopId = topId;
-            } catch (e) {}
+            } catch (e) {
+                adminFailStreak = Math.min(adminFailStreak + 1, 5);
+            }
+            const nextDelay = adminFailStreak > 0 ? Math.min(60000, 10000 * Math.pow(2, adminFailStreak)) : 12000;
+            setTimeout(pollAdminNotifications, nextDelay);
         }
 
-        // Initial silent sync for lastTopId, then poll every 10 seconds
         pollAdminNotifications();
-        setInterval(pollAdminNotifications, 10000);
     }
 
-    // --- 9. Live User Payment / Bank Transfer Auto-Activation Polling ---
+    // --- 9. Live User Payment / Bank Transfer Auto-Activation Polling (with progressive backoff) ---
     const pollNode = document.querySelector('[data-order-poll-url]');
     if (pollNode) {
         const orderPollUrl = pollNode.getAttribute('data-order-poll-url');
         const approvedMsg = pollNode.getAttribute('data-order-approved-msg') || 'Payment approved!';
         if (orderPollUrl) {
-            const timer = setInterval(async () => {
-                if (document.visibilityState !== 'visible') return;
+            const startedAt = Date.now();
+            const maxMs = 30 * 60 * 1000; // Stop polling after 30 minutes to avoid unbounded load
+            let stopped = false;
+
+            async function pollOrderStatus() {
+                if (stopped || (Date.now() - startedAt) > maxMs) return;
+                const elapsed = Date.now() - startedAt;
+                const nextDelay = elapsed < 120000 ? 4000 : 12000;
+
+                if (document.visibilityState !== 'visible') {
+                    setTimeout(pollOrderStatus, nextDelay);
+                    return;
+                }
                 try {
                     const res = await fetch(orderPollUrl, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
-                    if (!res.ok) return;
-                    const data = await res.json();
-                    if (!data || !data.ok) return;
-
-                    if (data.order_status === 'paid' && data.redirect_url) {
-                        clearInterval(timer);
-                        showToast(isEsDoc ? '¡Acceso activado!' : 'Access activated!', approvedMsg, 'success');
-                        setTimeout(() => {
-                            window.location.href = data.redirect_url;
-                        }, 900);
-                    } else if (data.bt_status === 'rejected' || data.order_status === 'failed') {
-                        clearInterval(timer);
-                        window.location.reload();
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (data && data.ok) {
+                            if (data.order_status === 'paid' && data.redirect_url) {
+                                stopped = true;
+                                showToast(isEsDoc ? '¡Acceso activado!' : 'Access activated!', approvedMsg, 'success');
+                                setTimeout(() => {
+                                    window.location.href = data.redirect_url;
+                                }, 900);
+                                return;
+                            } else if (data.bt_status === 'rejected' || data.order_status === 'failed') {
+                                stopped = true;
+                                window.location.reload();
+                                return;
+                            }
+                        }
                     }
                 } catch (e) {}
-            }, 4000);
+                setTimeout(pollOrderStatus, nextDelay);
+            }
+
+            setTimeout(pollOrderStatus, 4000);
         }
     }
 })();

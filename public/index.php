@@ -37,10 +37,14 @@ if (!$app->isInstalled()) {
     exit('Application not configured.');
 }
 
-Security::startSession();
+$reqUri = (string)parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+$isStatelessRoute = str_contains($reqUri, '/api/v1/webhooks/') || str_ends_with($reqUri, '/sitemap.xml');
+if (!$isStatelessRoute) {
+    Security::startSession();
+}
 
-// Auto-upgrade DB schema once when a new schema version is deployed (zero overhead afterwards)
-if (Settings::get('schema_version', '1.0.0') !== '5.1.2') {
+// Auto-upgrade DB schema once when a new schema version is deployed (zero overhead afterwards via file cache)
+if (Settings::get('schema_version', '1.0.0') !== '5.2.0') {
     $pdo = Database::connection();
     Schema::migrate($pdo);
     Schema::seedLoveLanguageContent($pdo);
@@ -50,9 +54,10 @@ if (Settings::get('schema_version', '1.0.0') !== '5.1.2') {
     $pdo->exec("UPDATE test_translations SET faq_json = REPLACE(REPLACE(faq_json, ' (SHORT)', ''), ' (FULL)', '') WHERE faq_json LIKE '%(SHORT)%' OR faq_json LIKE '%(FULL)%'");
     // Ensure every active paid product has an ARS local price configured so all plans show USD + ARS
     $pdo->exec("UPDATE products SET local_currency = 'ARS', price_local = ROUND(price_usd * 1000, 2) WHERE price_local IS NULL AND price_usd > 0");
-    Settings::set('schema_version', '5.1.2');
+    Settings::set('schema_version', '5.2.0');
     Cache::deleteFile('published_tests_en');
     Cache::deleteFile('published_tests_es');
+    Cache::deleteFile('sitemap_xml');
 }
 
 $request = new Request();

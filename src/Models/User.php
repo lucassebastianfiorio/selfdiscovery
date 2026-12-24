@@ -10,7 +10,7 @@ final class User
     public static function findById(int $id): ?array
     {
         return Database::fetchOne(
-            'SELECT id, email, first_name, last_name, lang, role, email_verified_at, is_active, deleted_at, last_login_at, created_at
+            'SELECT id, email, first_name, last_name, lang, role, email_verified_at, password_changed_at, is_active, deleted_at, last_login_at, created_at
              FROM users WHERE id = ? AND deleted_at IS NULL LIMIT 1',
             [$id]
         );
@@ -56,9 +56,10 @@ final class User
 
     public static function updatePassword(int $userId, string $passwordHash): void
     {
+        $now = gmdate('Y-m-d H:i:s');
         Database::query(
-            'UPDATE users SET password_hash = ?, reset_token_hash = NULL, reset_expiry = NULL, updated_at = ? WHERE id = ?',
-            [$passwordHash, gmdate('Y-m-d H:i:s'), $userId]
+            'UPDATE users SET password_hash = ?, password_changed_at = ?, reset_token_hash = NULL, reset_expiry = NULL, updated_at = ? WHERE id = ?',
+            [$passwordHash, $now, $now, $userId]
         );
     }
 

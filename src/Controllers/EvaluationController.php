@@ -150,6 +150,13 @@ final class EvaluationController
         if (!Security::verifyCsrf((string)$request->input('_csrf', ''))) {
             Response::json(['ok' => false, 'error' => 'Invalid CSRF token'], 403);
         }
+        $user = AuthService::currentUser();
+        $guestHash = AnswerRepository::guestSessionHash();
+        Security::releaseSessionLock();
+
+        if (!Security::checkRateLimit('quiz_ans_' . $request->ipHash(), 180, 60)) {
+            Response::json(['ok' => false, 'error' => 'Rate limited'], 429);
+        }
 
         $uuid = $request->string('attempt_uuid');
         $questionId = (int)$request->input('question_id', 0);
@@ -212,6 +219,9 @@ final class EvaluationController
     {
         if (!Security::verifyCsrf((string)$request->input('_csrf', ''))) {
             Response::json(['ok' => false, 'error' => 'Invalid CSRF token'], 403);
+        }
+        if (!Security::checkRateLimit('quiz_complete_' . $request->ipHash(), 20, 600)) {
+            Response::json(['ok' => false, 'error' => 'Rate limited'], 429);
         }
 
         $uuid = $request->string('attempt_uuid');

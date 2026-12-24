@@ -114,6 +114,9 @@ final class CheckoutController
         }
 
         $user = AuthService::requireAuth($request);
+        if (!Security::checkRateLimit('checkout_start_' . (int)$user['id'], 15, 600)) {
+            Response::abort(429, 'Too many requests', $request->lang() === 'es' ? 'Demasiados intentos de pago. Intenta en unos minutos.' : 'Too many checkout attempts. Please try again in a few minutes.');
+        }
         $slug = $request->string('product_slug');
         $gatewayCode = $request->string('gateway');
         $resultToken = $request->string('result_token');
@@ -255,16 +258,43 @@ final class CheckoutController
                 $gw = new StripeCheckoutGateway();
                 $res = $gw->retrieveSession($stripeSessionId);
                 if ($res['ok'] && ($res['body']['payment_status'] ?? '') === 'paid') {
-                    OrderService::markPaid((int)$order['id'], (string)($res['body']['payment_intent'] ?? $stripeSessionId));
-                    $order['status'] = 'paid';
+                    $sBody = $res['body'];
+                    $sOrderId = (int)($sBody['metadata']['order_id'] ?? $sBody['client_reference_id'] ?? 0);
+                    $sCurrency = strtoupper((string)($sBody['currency'] ?? ''));
+                    $sAmount = isset($sBody['amount_total']) ? ((float)$sBody['amount_total'] / 100.0) : -1.0;
+
+                    if ($sOrderId === (int)$order['id']
+                        && $sCurrency === strtoupper((string)$order['currency'])
+                        && abs($sAmount - (float)$order['total_amount']) <= 0.01) {
+                        OrderService::markPaid((int)$order['id'], (string)($sBody['payment_intent'] ?? $stripeSessionId));
+                        $order['status'] = 'paid';
+                    } else {
+                        AuditService::log((int)$user['id'], 'payment_mismatch_rejected', 'order', (int)$order['id'], $request->ipHash(), [
+                            'gateway' => 'stripe_success', 'expected_order' => (int)$order['id'], 'got_order' => $sOrderId,
+                            'expected_amount' => (float)$order['total_amount'], 'got_amount' => $sAmount, 'got_currency' => $sCurrency,
+                        ]);
+                    }
                 }
             } elseif ($order['gateway'] === 'mercadopago' && $mpPaymentId !== '') {
                 $gw = new MercadoPagoProGateway();
                 $res = $gw->getPayment($mpPaymentId);
-                if ($res['ok'] && ($res['body']['status'] ?? '') === 'approved'
-                    && (string)($res['body']['external_reference'] ?? '') === (string)$order['id']) {
-                    OrderService::markPaid((int)$order['id'], $mpPaymentId);
-                    $order['status'] = 'paid';
+                if ($res['ok'] && ($res['body']['status'] ?? '') === 'approved') {
+                    $pBody = $res['body'];
+                    $pOrderId = (int)($pBody['external_reference'] ?? 0);
+                    $pCurrency = strtoupper((string)($pBody['currency_id'] ?? ''));
+                    $pAmount = isset($pBody['transaction_amount']) ? (float)$pBody['transaction_amount'] : -1.0;
+
+                    if ($pOrderId === (int)$order['id']
+                        && $pCurrency === strtoupper((string)$order['currency'])
+                        && abs($pAmount - (float)$order['total_amount']) <= 0.01) {
+                        OrderService::markPaid((int)$order['id'], $mpPaymentId);
+                        $order['status'] = 'paid';
+                    } else {
+                        AuditService::log((int)$user['id'], 'payment_mismatch_rejected', 'order', (int)$order['id'], $request->ipHash(), [
+                            'gateway' => 'mp_success', 'expected_order' => (int)$order['id'], 'got_order' => $pOrderId,
+                            'expected_amount' => (float)$order['total_amount'], 'got_amount' => $pAmount, 'got_currency' => $pCurrency,
+                        ]);
+                    }
                 }
             }
         }
@@ -342,7 +372,19 @@ final class CheckoutController
         if ($type === 'checkout.session.completed' && ($obj['payment_status'] ?? '') === 'paid') {
             $orderId = (int)($obj['metadata']['order_id'] ?? $obj['client_reference_id'] ?? 0);
             if ($orderId > 0) {
-                OrderService::markPaid($orderId, (string)($obj['payment_intent'] ?? $obj['id'] ?? ''), $eventId);
+                $orderRow = Database::fetchOne('SELECT id, currency, total_amount FROM orders WHERE id = ? LIMIT 1', [$orderId]);
+                $paidCurr = strtoupper((string)($obj['currency'] ?? ''));
+                $paidAmt  = isset($obj['amount_total']) ? ((float)$obj['amount_total'] / 100.0) : -1.0;
+
+                if ($orderRow !== null
+                    && $paidCurr === strtoupper((string)$orderRow['currency'])
+                    && abs($paidAmt - (float)$orderRow['total_amount']) <= 0.01) {
+                    OrderService::markPaid($orderId, (string)($obj['payment_intent'] ?? $obj['id'] ?? ''), $eventId);
+                } else {
+                    AuditService::log(null, 'payment_mismatch_rejected', 'order', $orderId, $request->ipHash(), [
+                        'gateway' => 'stripe_webhook', 'got_amount' => $paidAmt, 'got_currency' => $paidCurr,
+                    ]);
+                }
             }
         } elseif ($type === 'charge.refunded') {
             $pi = (string)($obj['payment_intent'] ?? '');
@@ -359,6 +401,10 @@ final class CheckoutController
 
     public function mercadopagoWebhook(Request $request): void
     {
+        if (!Security::checkRateLimit('mp_webhook_' . $request->ipHash(), 60, 60)) {
+            Response::json(['ok' => false, 'error' => 'Rate limited'], 429);
+        }
+
         $raw = (string)file_get_contents('php://input');
         $body = json_decode($raw, true) ?: [];
         $dataId = (string)($body['data']['id'] ?? $request->query('data.id', $request->query('id', '')));
@@ -380,7 +426,19 @@ final class CheckoutController
                 $status = (string)($p['status'] ?? '');
                 if ($orderId > 0) {
                     if ($status === 'approved') {
-                        OrderService::markPaid($orderId, $dataId, 'mp_' . $dataId);
+                        $orderRow = Database::fetchOne('SELECT id, currency, total_amount FROM orders WHERE id = ? LIMIT 1', [$orderId]);
+                        $paidCurr = strtoupper((string)($p['currency_id'] ?? ''));
+                        $paidAmt  = isset($p['transaction_amount']) ? (float)$p['transaction_amount'] : -1.0;
+
+                        if ($orderRow !== null
+                            && $paidCurr === strtoupper((string)$orderRow['currency'])
+                            && abs($paidAmt - (float)$orderRow['total_amount']) <= 0.01) {
+                            OrderService::markPaid($orderId, $dataId, 'mp_' . $dataId);
+                        } else {
+                            AuditService::log(null, 'payment_mismatch_rejected', 'order', $orderId, $request->ipHash(), [
+                                'gateway' => 'mp_webhook', 'got_amount' => $paidAmt, 'got_currency' => $paidCurr,
+                            ]);
+                        }
                     } elseif (in_array($status, ['refunded', 'charged_back'], true)) {
                         OrderService::markRefunded($orderId, null, 'MercadoPago ' . $status, null, $request->ipHash());
                     }
@@ -436,6 +494,11 @@ final class CheckoutController
         $lang = $request->lang();
         $orderNumber = $request->string('order_number');
         $redirectUrl = App::getInstance()->url('/checkout/bank-transfer?order=' . urlencode($orderNumber), $lang);
+
+        if (!Security::checkRateLimit('bt_upload_' . (int)$user['id'], 10, 3600)) {
+            Security::flash('error', $lang === 'es' ? 'Demasiados intentos de subida de comprobante. Intenta más tarde.' : 'Too many receipt upload attempts. Please try again later.');
+            Response::redirect($redirectUrl);
+        }
 
         $order = Database::fetchOne(
             "SELECT * FROM orders WHERE order_number = ? AND user_id = ? AND gateway = 'bank_transfer' LIMIT 1",
@@ -498,6 +561,25 @@ final class CheckoutController
             Response::redirect($redirectUrl);
         }
 
+        // Deep structural verification: verify image dimensions or PDF magic header
+        if ($realMime === 'application/pdf') {
+            $fh = @fopen($tmpPath, 'rb');
+            $head = $fh ? (string)fread($fh, 5) : '';
+            if ($fh) {
+                fclose($fh);
+            }
+            if ($head !== '%PDF-') {
+                Security::flash('error', $lang === 'es' ? 'El archivo PDF está dañado o no es válido.' : 'The PDF file is invalid or corrupted.');
+                Response::redirect($redirectUrl);
+            }
+        } else {
+            $imgInfo = @getimagesize($tmpPath);
+            if ($imgInfo === false || $imgInfo[0] < 10 || $imgInfo[1] < 10 || $imgInfo[0] > 6000 || $imgInfo[1] > 6000) {
+                Security::flash('error', $lang === 'es' ? 'La imagen no es válida o excede las dimensiones permitidas (6000×6000).' : 'Invalid image or dimensions exceed 6000×6000px.');
+                Response::redirect($redirectUrl);
+            }
+        }
+
         // Store strictly outside public/ with random filename
         $privateDir = App::getInstance()->rootPath('storage/private/receipts');
         if (!is_dir($privateDir)) {
@@ -551,8 +633,12 @@ final class CheckoutController
     public function orderStatus(Request $request): void
     {
         $user = AuthService::currentUser();
+        Security::releaseSessionLock();
         if ($user === null) {
             Response::json(['ok' => false, 'error' => 'Unauthorized'], 401);
+        }
+        if (!Security::checkRateLimit('order_status_' . (int)$user['id'], 120, 60)) {
+            Response::json(['ok' => false, 'error' => 'Rate limited'], 429);
         }
 
         $orderNumber = trim((string)$request->query('order', ''));

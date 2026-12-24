@@ -82,10 +82,10 @@ final class AnalyticsService
         $totalStarters  = $shortStarted + $fullStarted;
 
         $params = [$since];
-        $where = "p.status IN ('approved','refunded') AND COALESCE(p.transaction_at, p.created_at) >= ?";
+        $where = "p.status IN ('approved','refunded') AND p.transaction_at >= ?";
 
         if ($currencyFilter !== null && $currencyFilter !== '' && strtoupper($currencyFilter) !== 'ALL') {
-            $where .= ' AND COALESCE(p.charged_currency, p.currency) = ?';
+            $where .= ' AND p.charged_currency = ?';
             $params[] = strtoupper($currencyFilter);
         }
 
@@ -97,16 +97,16 @@ final class AnalyticsService
         }
 
         $currencyRows = Database::fetchAll(
-            "SELECT COALESCE(p.charged_currency, p.currency) AS curr,
+            "SELECT p.charged_currency AS curr,
                     COUNT(DISTINCT p.id) AS sales_count,
-                    COALESCE(SUM(COALESCE(p.charged_amount, p.amount)), 0) AS gross_revenue,
+                    COALESCE(SUM(p.charged_amount), 0) AS gross_revenue,
                     COALESCE(SUM(p.refunded_amount), 0) AS refunded_total
              FROM payments p
              INNER JOIN orders o ON o.id = p.order_id
              {$joinTest}
              WHERE {$where}
-             GROUP BY curr
-             ORDER BY curr ASC",
+             GROUP BY p.charged_currency
+             ORDER BY p.charged_currency ASC",
             $params
         );
 

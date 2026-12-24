@@ -30,6 +30,13 @@ final class AuthService
             self::logout();
             return null;
         }
+        if (!empty($user['password_changed_at']) && isset($_SESSION['_auth_at'])) {
+            $pwTs = strtotime((string)$user['password_changed_at'] . ' UTC');
+            if ($pwTs !== false && (int)$_SESSION['_auth_at'] < $pwTs) {
+                self::logout();
+                return null;
+            }
+        }
         $cached = $user;
         return $user;
     }
@@ -108,7 +115,7 @@ final class AuthService
 
         AuditService::log($userId, 'user_registered', 'user', $userId, $ipHash);
 
-        self::establishSession($userId, $request->lang());
+        self::establishSession($userId, $request->lang(), 'user');
         $pendingResult = (string)($_SESSION['_pending_checkout']['result'] ?? '');
         $claim = AnswerRepository::attachGuestRecordsToUser($userId, $pendingResult !== '' ? $pendingResult : null);
 
@@ -146,7 +153,7 @@ final class AuthService
         User::updateLastLogin((int)$user['id']);
         AuditService::log((int)$user['id'], 'login_success', 'user', (int)$user['id'], $ipHash);
 
-        self::establishSession((int)$user['id'], (string)$user['lang']);
+        self::establishSession((int)$user['id'], (string)$user['lang'], (string)$user['role']);
         $pendingResult = (string)($_SESSION['_pending_checkout']['result'] ?? '');
         $claim = AnswerRepository::attachGuestRecordsToUser((int)$user['id'], $pendingResult !== '' ? $pendingResult : null);
 
@@ -210,6 +217,9 @@ final class AuthService
     public static function confirmPasswordReset(Request $request): array
     {
         $i18n = I18n::getInstance();
+        if (!Security::checkRateLimit('reset_confirm_ip_' . $request->ipHash(), 10, 900)) {
+            return ['ok' => false, 'error' => $i18n->t('auth_rate_limited')];
+        }
         $rawToken = $request->string('token');
         $password = (string)$request->input('password', '');
         $confirm  = (string)$request->input('password_confirm', '');
@@ -237,11 +247,13 @@ final class AuthService
         return ['ok' => true, 'message' => $i18n->t('auth_reset_success')];
     }
 
-    private static function establishSession(int $userId, string $lang): void
+    private static function establishSession(int $userId, string $lang, string $role = 'user'): void
     {
         Security::startSession();
         Security::regenerateSession();
         $_SESSION['user_id'] = $userId;
+        $_SESSION['_is_admin'] = ($role === 'admin');
+        $_SESSION['_auth_at'] = time();
         $_SESSION['user_lang'] = in_array($lang, ['en', 'es'], true) ? $lang : 'en';
     }
 }

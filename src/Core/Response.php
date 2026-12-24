@@ -13,12 +13,48 @@ final class Response
         header('X-Content-Type-Options: nosniff');
         header('X-Frame-Options: DENY');
         header('Referrer-Policy: strict-origin-when-cross-origin');
-        header("Content-Security-Policy: default-src 'self'; script-src 'self' https://js.stripe.com https://sdk.mercadopago.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://api.stripe.com https://api.mercadopago.com; frame-src https://js.stripe.com https://hooks.stripe.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://checkout.stripe.com https://www.mercadopago.com.ar https://www.mercadopago.com;");
+        header('Permissions-Policy: geolocation=(), microphone=(), camera=()');
+        header("Content-Security-Policy: default-src 'self'; object-src 'none'; script-src 'self' https://js.stripe.com https://sdk.mercadopago.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://api.stripe.com https://api.mercadopago.com; frame-src https://js.stripe.com https://hooks.stripe.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://checkout.stripe.com https://www.mercadopago.com.ar https://www.mercadopago.com;");
+
+        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+        if ($isHttps) {
+            header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+        }
+    }
+
+    public static function sendNoCacheHeaders(bool $noindex = false): void
+    {
+        if (headers_sent()) {
+            return;
+        }
+        header('Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0');
+        header('Pragma: no-cache');
+        if ($noindex) {
+            header('X-Robots-Tag: noindex, nofollow');
+        }
     }
 
     public static function view(string $__template, array $__data = [], string $__layout = 'layouts/public', int $__httpStatus = 200): void
     {
         self::sendSecurityHeaders();
+        $__isPrivate = $__layout === 'layouts/admin'
+            || !empty($__data['noindex'])
+            || !empty($__data['user'])
+            || str_starts_with($__template, 'admin/')
+            || str_starts_with($__template, 'portal/')
+            || str_starts_with($__template, 'checkout/')
+            || str_starts_with($__template, 'auth/')
+            || str_starts_with($__template, 'results/');
+        if ($__isPrivate) {
+            $__noindex = $__layout === 'layouts/admin'
+                || !empty($__data['noindex'])
+                || str_starts_with($__template, 'admin/')
+                || str_starts_with($__template, 'portal/')
+                || str_starts_with($__template, 'checkout/')
+                || str_starts_with($__template, 'results/');
+            self::sendNoCacheHeaders($__noindex);
+        }
         http_response_code($__httpStatus);
         header('Content-Type: text/html; charset=UTF-8');
 
@@ -49,6 +85,7 @@ final class Response
     public static function json(array $payload, int $status = 200): void
     {
         self::sendSecurityHeaders();
+        self::sendNoCacheHeaders(true);
         http_response_code($status);
         header('Content-Type: application/json; charset=UTF-8');
         echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

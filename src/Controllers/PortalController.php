@@ -74,7 +74,10 @@ final class PortalController
     public function exportData(Request $request): void
     {
         $user = AuthService::requireAuth($request);
+        Security::releaseSessionLock();
         $data = PrivacyService::exportUserData((int)$user['id']);
+        Response::sendSecurityHeaders();
+        Response::sendNoCacheHeaders(true);
         header('Content-Type: application/json; charset=UTF-8');
         header('Content-Disposition: attachment; filename="my-personal-data-' . gmdate('Y-m-d') . '.json"');
         echo json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);

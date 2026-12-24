@@ -60,6 +60,13 @@ $purgedAttempts = Database::query(
     [$cutoff30d]
 )->rowCount();
 
+// 5b. Purgar eventos granulares question_answered mayores a 90 días para mantener ágil analytics_events
+$cutoff90d = gmdate('Y-m-d H:i:s', time() - (90 * 86400));
+$purgedAnalytics = Database::query(
+    "DELETE FROM analytics_events WHERE event_name = 'question_answered' AND created_at < ? LIMIT 50000",
+    [$cutoff90d]
+)->rowCount();
+
 // 6. Limpiar archivos de caché vencidos en storage/cache/
 $purgedFiles = 0;
 $cacheDir = $app->rootPath('storage/cache');
@@ -79,12 +86,13 @@ if (is_dir($cacheDir)) {
 }
 
 echo sprintf(
-    "[%s] Cleanup OK — cache_db:%d resets:%d invites:%d ents:%d anon_attempts:%d files:%d\n",
+    "[%s] Cleanup OK — cache_db:%d resets:%d invites:%d ents:%d anon_attempts:%d analytics:%d files:%d\n",
     $nowUtc,
     $purgedDb,
     $clearedResets,
     $expiredInvites,
     $expiredEnts,
     $purgedAttempts,
+    $purgedAnalytics,
     $purgedFiles
 );

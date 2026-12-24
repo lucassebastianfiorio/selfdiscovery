@@ -10,6 +10,7 @@
 
 # Compiled assets
 /public/assets/css/bundle.min.css
+/public/assets/css/admin.bundle.min.css
 
 # OS & Editor files
 .DS_Store

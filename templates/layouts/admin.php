@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Core\App;
+use App\Core\AssetBundler;
 use App\Core\Database;
 use App\Core\I18n;
 use App\Core\Icons;
@@ -58,10 +59,7 @@ $navGroups = [
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?php echo Security::e($app->asset('css/tokens.css')); ?>">
-    <link rel="stylesheet" href="<?php echo Security::e($app->asset('css/base.css')); ?>">
-    <link rel="stylesheet" href="<?php echo Security::e($app->asset('css/components.css')); ?>">
-    <link rel="stylesheet" href="<?php echo Security::e($app->asset('css/admin.css')); ?>">
+    <link rel="stylesheet" href="<?php echo Security::e(AssetBundler::adminCssUrl()); ?>">
 </head>
 <body class="admin-body"
       data-admin-notify-url="<?php echo Security::e($app->url('/api/v1/admin/notifications')); ?>"

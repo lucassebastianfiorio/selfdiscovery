@@ -47,7 +47,9 @@ final class EmailService
 
         $mail = new PHPMailer(true);
         try {
-            $mail->CharSet = 'UTF-8';
+            $mail->CharSet   = 'UTF-8';
+            $mail->Timeout   = 5;
+            $mail->Timelimit = 8;
             $mail->isHTML(true);
 
             $smtpEnabled = Settings::get('smtp_enabled', 'no') === 'yes';

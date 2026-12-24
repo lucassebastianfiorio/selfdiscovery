@@ -543,6 +543,8 @@ final class Schema
         self::upgradeToV4($pdo);
         // Idempotent upgrade for V5 (Categorized Catalog Metadata + Bank Transfer Requests)
         self::upgradeToV5($pdo);
+        // Idempotent upgrade for V5.2 (Security & Performance indexes + password_changed_at)
+        self::upgradeToV52($pdo);
     }
 
     private static function addColumnIfMissing(PDO $pdo, string $table, string $column, string $definition): void
@@ -550,6 +552,21 @@ final class Schema
         $exists = $pdo->query("SHOW COLUMNS FROM `{$table}` LIKE '{$column}'")->fetch();
         if (!$exists) {
             $pdo->exec("ALTER TABLE `{$table}` ADD COLUMN `{$column}` {$definition}");
+        }
+    }
+
+    private static function addIndexIfMissing(PDO $pdo, string $table, string $indexName, string $definition): void
+    {
+        $stmt = $pdo->prepare(
+            'SELECT 1 FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ? LIMIT 1'
+        );
+        $stmt->execute([$table, $indexName]);
+        if (!$stmt->fetchColumn()) {
+            try {
+                $pdo->exec("ALTER TABLE `{$table}` ADD {$definition}");
+            } catch (\Throwable $e) {
+                error_log("Schema index {$table}.{$indexName} skipped: " . $e->getMessage());
+            }
         }
     }
 
@@ -742,6 +759,32 @@ final class Schema
             CONSTRAINT fk_btr_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
             CONSTRAINT fk_btr_reviewer FOREIGN KEY (reviewed_by) REFERENCES users(id) ON DELETE SET NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    }
+
+    public static function upgradeToV52(PDO $pdo): void
+    {
+        // 1. Track password changes so older sessions are invalidated automatically
+        self::addColumnIfMissing($pdo, 'users', 'password_changed_at', 'DATETIME NULL DEFAULT NULL AFTER email_verified_at');
+
+        // 2. Ensure payments multi-currency columns are never NULL so sargable range indexes work
+        $pdo->exec('UPDATE payments SET transaction_at = created_at WHERE transaction_at IS NULL');
+        $pdo->exec('UPDATE payments SET charged_currency = currency WHERE charged_currency IS NULL');
+        $pdo->exec('UPDATE payments SET charged_amount = amount WHERE charged_amount IS NULL');
+
+        // 3. High-impact composite & covering indexes
+        self::addIndexIfMissing($pdo, 'test_results', 'idx_tr_share_token', 'KEY idx_tr_share_token (share_token)');
+        self::addIndexIfMissing($pdo, 'test_results', 'idx_tr_user_test_id', 'KEY idx_tr_user_test_id (user_id, test_id, id)');
+        self::addIndexIfMissing($pdo, 'test_results', 'idx_tr_guest_test_id', 'KEY idx_tr_guest_test_id (guest_session_hash, user_id, test_id, id)');
+        self::addIndexIfMissing($pdo, 'analytics_events', 'idx_ae_created', 'KEY idx_ae_created (created_at)');
+        self::addIndexIfMissing($pdo, 'analytics_events', 'idx_ae_event_promo_date', 'KEY idx_ae_event_promo_date (event_name, promo_applied, created_at)');
+        self::addIndexIfMissing($pdo, 'payments', 'idx_pay_status_tx_curr', 'KEY idx_pay_status_tx_curr (status, transaction_at, charged_currency)');
+        self::addIndexIfMissing($pdo, 'payments', 'uq_pay_raw_event', 'UNIQUE KEY uq_pay_raw_event (raw_event_id)');
+        self::addIndexIfMissing($pdo, 'orders', 'idx_orders_dup_check', 'KEY idx_orders_dup_check (user_id, status, gateway, created_at)');
+        self::addIndexIfMissing($pdo, 'orders', 'idx_orders_context_result', 'KEY idx_orders_context_result (context_result_id)');
+        self::addIndexIfMissing($pdo, 'test_attempts', 'idx_ta_resume_user', 'KEY idx_ta_resume_user (user_id, test_id, test_version_id, variant_id, status)');
+        self::addIndexIfMissing($pdo, 'test_attempts', 'idx_ta_resume_guest', 'KEY idx_ta_resume_guest (guest_session_hash, test_id, status)');
+        self::addIndexIfMissing($pdo, 'test_questions', 'idx_tq_variant_enabled_sort', 'KEY idx_tq_variant_enabled_sort (variant_id, is_enabled, sort_order)');
+        self::addIndexIfMissing($pdo, 'audit_logs', 'idx_audit_actor_date', 'KEY idx_audit_actor_date (actor_user_id, created_at)');
     }
 
     public static function seedLoveLanguage(PDO $pdo, string $rootDir): void

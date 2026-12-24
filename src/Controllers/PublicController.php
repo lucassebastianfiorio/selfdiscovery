@@ -7,9 +7,11 @@ use App\Commerce\BundlePricingService;
 use App\Commerce\CatalogService;
 use App\Commerce\EntitlementService;
 use App\Core\App;
+use App\Core\Cache;
 use App\Core\I18n;
 use App\Core\Request;
 use App\Core\Response;
+use App\Core\Security;
 use App\Engine\AnswerRepository;
 use App\Models\Test;
 use App\Services\AnalyticsService;
@@ -118,27 +120,37 @@ final class PublicController
 
     public function sitemap(Request $request): void
     {
-        $app = App::getInstance();
-        $testsEn = Test::listPublished('en');
+        Response::sendSecurityHeaders();
         header('Content-Type: application/xml; charset=UTF-8');
-        echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
-        echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">' . "\n";
+        header('Cache-Control: public, max-age=3600, stale-while-revalidate=3600');
 
-        $staticPaths = ['/', '/tests'];
-        foreach ($staticPaths as $p) {
-            $uEn = htmlspecialchars($app->url($p, null), ENT_XML1, 'UTF-8');
-            $uEs = htmlspecialchars($app->url($p, 'es'), ENT_XML1, 'UTF-8');
-            echo "  <url><loc>{$uEn}</loc><xhtml:link rel=\"alternate\" hreflang=\"es\" href=\"{$uEs}\"/></url>\n";
-            echo "  <url><loc>{$uEs}</loc><xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"{$uEn}\"/></url>\n";
+        $xml = Cache::getFile('sitemap_xml');
+        if (!is_string($xml) || $xml === '') {
+            $app = App::getInstance();
+            $testsEn = Test::listPublished('en');
+            $buf = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
+            $buf .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">' . "\n";
+
+            $staticPaths = ['/', '/tests'];
+            foreach ($staticPaths as $p) {
+                $uEn = htmlspecialchars($app->url($p, null), ENT_XML1, 'UTF-8');
+                $uEs = htmlspecialchars($app->url($p, 'es'), ENT_XML1, 'UTF-8');
+                $buf .= "  <url><loc>{$uEn}</loc><xhtml:link rel=\"alternate\" hreflang=\"es\" href=\"{$uEs}\"/></url>\n";
+                $buf .= "  <url><loc>{$uEs}</loc><xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"{$uEn}\"/></url>\n";
+            }
+            foreach ($testsEn as $t) {
+                $p = '/tests/' . $t['slug'];
+                $uEn = htmlspecialchars($app->url($p, null), ENT_XML1, 'UTF-8');
+                $uEs = htmlspecialchars($app->url($p, 'es'), ENT_XML1, 'UTF-8');
+                $buf .= "  <url><loc>{$uEn}</loc><xhtml:link rel=\"alternate\" hreflang=\"es\" href=\"{$uEs}\"/></url>\n";
+                $buf .= "  <url><loc>{$uEs}</loc><xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"{$uEn}\"/></url>\n";
+            }
+            $buf .= "</urlset>\n";
+            $xml = $buf;
+            Cache::setFile('sitemap_xml', $xml, 3600);
         }
-        foreach ($testsEn as $t) {
-            $p = '/tests/' . $t['slug'];
-            $uEn = htmlspecialchars($app->url($p, null), ENT_XML1, 'UTF-8');
-            $uEs = htmlspecialchars($app->url($p, 'es'), ENT_XML1, 'UTF-8');
-            echo "  <url><loc>{$uEn}</loc><xhtml:link rel=\"alternate\" hreflang=\"es\" href=\"{$uEs}\"/></url>\n";
-            echo "  <url><loc>{$uEs}</loc><xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"{$uEn}\"/></url>\n";
-        }
-        echo "</urlset>\n";
+
+        echo $xml;
         exit;
     }
 }
