@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use App\Core\App;
 use App\Core\AssetBundler;
+use App\Core\CatalogSeeder;
 use App\Core\I18n;
 use App\Core\Icons;
 use App\Core\Security;
@@ -71,15 +72,16 @@ $esUrl = $app->url('/es' . $suffix);
 
                 <?php if ($user !== null): ?>
                     <?php if (($user['role'] ?? '') === 'admin'): ?>
-                        <a class="btn btn-sm btn-ghost" href="<?php echo Security::e($app->url('/admin', $lang)); ?>">
+                        <a class="btn btn-sm btn-primary" href="<?php echo Security::e($app->url('/admin', $lang)); ?>">
                             <?php echo Icons::svg('settings', 15); ?>
-                            <span>Admin</span>
+                            <span><?php echo $isEs ? 'Panel Admin' : 'Admin Panel'; ?></span>
+                        </a>
+                    <?php else: ?>
+                        <a class="btn btn-sm btn-outline" href="<?php echo Security::e($app->url('/account', $lang)); ?>">
+                            <?php echo Icons::svg('user', 15); ?>
+                            <span><?php echo Security::e($i18n->t('nav_account')); ?></span>
                         </a>
                     <?php endif; ?>
-                    <a class="btn btn-sm btn-outline" href="<?php echo Security::e($app->url('/account', $lang)); ?>">
-                        <?php echo Icons::svg('user', 15); ?>
-                        <span><?php echo Security::e($i18n->t('nav_account')); ?></span>
-                    </a>
                     <form class="inline-form" method="post" action="<?php echo Security::e($app->url('/logout', $lang)); ?>">
                         <input type="hidden" name="_csrf" value="<?php echo Security::e(Security::csrfToken()); ?>">
                         <button type="submit" class="btn btn-sm btn-ghost" aria-label="<?php echo Security::e($i18n->t('nav_logout')); ?>" title="<?php echo Security::e($i18n->t('nav_logout')); ?>">
@@ -117,17 +119,66 @@ $esUrl = $app->url('/es' . $suffix);
 
     <footer class="site-footer">
         <div class="container">
-            <div class="disclaimer-bar" style="margin-bottom: var(--space-5);">
+            <div class="sd-footer-grid">
+                <div class="sd-footer-brand">
+                    <a class="brand-link" href="<?php echo Security::e($app->url('/', $lang)); ?>">
+                        <span class="brand-mark" aria-hidden="true">
+                            <?php echo Icons::svg('sparkles', 18); ?>
+                        </span>
+                        <span><?php echo Security::e($site); ?></span>
+                    </a>
+                    <p class="body-sm text-secondary sd-footer-desc"><?php echo Security::e($i18n->t('footer_desc')); ?></p>
+                </div>
+
+                <div class="sd-footer-col">
+                    <h5><?php echo Security::e($i18n->t('footer_col_nav')); ?></h5>
+                    <ul>
+                        <li><a href="<?php echo Security::e($app->url('/', $lang)); ?>"><?php echo Security::e($i18n->t('nav_home')); ?></a></li>
+                        <li><a href="<?php echo Security::e($app->url('/tests', $lang)); ?>"><?php echo Security::e($i18n->t('nav_tests')); ?></a></li>
+                        <?php if ($user === null): ?>
+                            <li><a href="<?php echo Security::e($app->url('/login', $lang)); ?>"><?php echo Security::e($i18n->t('nav_login')); ?></a></li>
+                            <li><a href="<?php echo Security::e($app->url('/register', $lang)); ?>"><?php echo Security::e($i18n->t('nav_register')); ?></a></li>
+                        <?php elseif (($user['role'] ?? '') === 'admin'): ?>
+                            <li><a href="<?php echo Security::e($app->url('/admin', $lang)); ?>"><?php echo $isEs ? 'Panel Admin' : 'Admin Panel'; ?></a></li>
+                        <?php else: ?>
+                            <li><a href="<?php echo Security::e($app->url('/account', $lang)); ?>"><?php echo Security::e($i18n->t('nav_account')); ?></a></li>
+                        <?php endif; ?>
+                    </ul>
+                </div>
+
+                <div class="sd-footer-col">
+                    <h5><?php echo Security::e($i18n->t('footer_col_cats')); ?></h5>
+                    <ul>
+                        <?php foreach (CatalogSeeder::CATEGORIES as $catKey => $catMeta): ?>
+                            <li>
+                                <a href="<?php echo Security::e($app->url('/tests?category=' . urlencode($catKey), $lang)); ?>">
+                                    <?php echo Security::e($catMeta[$isEs ? 'es' : 'en']); ?>
+                                </a>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+
+                <div class="sd-footer-col">
+                    <h5><?php echo Security::e($i18n->t('footer_col_legal')); ?></h5>
+                    <ul>
+                        <li><a href="<?php echo Security::e($app->url('/terms', $lang)); ?>"><?php echo Security::e($i18n->t('footer_terms')); ?></a></li>
+                        <li><a href="<?php echo Security::e($app->url('/privacy', $lang)); ?>"><?php echo Security::e($i18n->t('footer_privacy')); ?></a></li>
+                    </ul>
+                    <div class="segmented-control" style="margin-top: var(--space-3);" aria-label="Language">
+                        <a href="<?php echo Security::e($enUrl); ?>" class="<?php echo $lang === 'en' ? 'active' : ''; ?>">EN</a>
+                        <a href="<?php echo Security::e($esUrl); ?>" class="<?php echo $lang === 'es' ? 'active' : ''; ?>">ES</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="disclaimer-bar sd-footer-disclaimer">
                 <?php echo Icons::svg('info', 16); ?>
                 <span><?php echo Security::e($i18n->t('disclaimer_non_clinical')); ?></span>
             </div>
-            <div class="footer-inner">
+
+            <div class="sd-footer-bottom">
                 <div>&copy; <?php echo gmdate('Y'); ?> <?php echo Security::e($site); ?>. <?php echo Security::e($i18n->t('footer_rights')); ?></div>
-                <div class="footer-links">
-                    <a href="<?php echo Security::e($app->url('/tests', $lang)); ?>"><?php echo Security::e($i18n->t('nav_tests')); ?></a>
-                    <a href="<?php echo Security::e($app->url('/terms', $lang)); ?>"><?php echo Security::e($i18n->t('footer_terms')); ?></a>
-                    <a href="<?php echo Security::e($app->url('/privacy', $lang)); ?>"><?php echo Security::e($i18n->t('footer_privacy')); ?></a>
-                </div>
             </div>
         </div>
     </footer>

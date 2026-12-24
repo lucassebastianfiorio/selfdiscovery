@@ -288,11 +288,11 @@
   {
     "id": 27,
     "optionA": {
-      "text": "me dice \"estoy orgulloso/a de vos\"",
+      "text": "me dice \"estoy orgulloso/a de ti\"",
       "code": "W"
     },
     "optionB": {
-      "text": "busca contacto físico como forma de decir \"acá estoy\"",
+      "text": "busca contacto físico como forma de decir \"aquí estoy\"",
       "code": "T"
     }
   },
@@ -622,7 +622,7 @@
       "code": "Q"
     },
     "optionB": {
-      "text": "busca contacto físico como forma de decir \"acá estoy\"",
+      "text": "busca contacto físico como forma de decir \"aquí estoy\"",
       "code": "T"
     }
   },
@@ -842,7 +842,7 @@
       "code": "S"
     },
     "optionB": {
-      "text": "busca contacto físico como forma de decir \"acá estoy\"",
+      "text": "busca contacto físico como forma de decir \"aquí estoy\"",
       "code": "T"
     }
   },
@@ -1058,7 +1058,7 @@
   {
     "id": 97,
     "optionA": {
-      "text": "busca contacto físico como forma de decir \"acá estoy\"",
+      "text": "busca contacto físico como forma de decir \"aquí estoy\"",
       "code": "T"
     },
     "optionB": {

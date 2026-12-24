@@ -298,8 +298,10 @@
         const cards = Array.from(section.querySelectorAll('[data-home-card]'));
         const emptyEl = section.querySelector('[data-home-empty]');
         const moreLink = section.querySelector('[data-home-more]');
+        const moreTopLink = section.querySelector('[data-home-more-top]');
         const moreWrap = section.querySelector('[data-home-more-wrap]');
         const baseTestsUrl = section.getAttribute('data-tests-base-url') || '/tests';
+        const maxCards = parseInt(section.getAttribute('data-home-max') || '7', 10) || 7;
 
         tabs.forEach((tab) => {
             tab.addEventListener('click', (e) => {
@@ -312,11 +314,13 @@
                 cards.forEach((card) => {
                     const cardCat = card.getAttribute('data-category') || '';
                     const matches = cat === '' || cardCat === cat;
-                    card.classList.remove('mt-anim-in');
-                    if (matches && shown < 6) {
+                    card.classList.remove('mt-anim-in', 'is-spotlight');
+                    if (matches && shown < maxCards) {
+                        if (shown === 0) {
+                            card.classList.add('is-spotlight');
+                        }
                         card.style.display = 'flex';
                         card.style.animationDelay = (shown * 35) + 'ms';
-                        // Trigger lightweight GPU fade-up
                         void card.offsetWidth;
                         card.classList.add('mt-anim-in');
                         shown++;
@@ -327,16 +331,17 @@
 
                 if (emptyEl) emptyEl.style.display = shown === 0 ? '' : 'none';
                 if (moreWrap) moreWrap.style.display = shown === 0 ? 'none' : '';
-                if (moreLink) {
-                    moreLink.setAttribute('href', cat !== '' ? baseTestsUrl + '?category=' + encodeURIComponent(cat) : baseTestsUrl);
-                }
+                const nextHref = cat !== '' ? baseTestsUrl + '?category=' + encodeURIComponent(cat) : baseTestsUrl;
+                if (moreLink) moreLink.setAttribute('href', nextHref);
+                if (moreTopLink) moreTopLink.setAttribute('href', nextHref);
             });
         });
     });
 
-    // --- 7. Lightweight Scroll Reveal (IntersectionObserver, disconnects once revealed) ---
-    if ('IntersectionObserver' in window && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
-        const targets = document.querySelectorAll('.site-main .section .card, .site-main .insight-panel');
+    // --- 7. Lightweight Scroll Reveal & Preview Chart Animation (IntersectionObserver) ---
+    const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if ('IntersectionObserver' in window && !reducedMotion) {
+        const targets = document.querySelectorAll('.reveal-item, .site-main .section .card, .site-main .insight-panel');
         if (targets.length > 0) {
             const io = new IntersectionObserver((entries) => {
                 entries.forEach((entry) => {
@@ -355,6 +360,21 @@
                 }
             });
         }
+
+        const previewSec = document.querySelector('[data-preview-animate]');
+        if (previewSec) {
+            const pio = new IntersectionObserver((entries) => {
+                entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                        previewSec.classList.add('is-animated');
+                        pio.unobserve(previewSec);
+                    }
+                });
+            }, { threshold: 0.18 });
+            pio.observe(previewSec);
+        }
+    } else {
+        document.querySelectorAll('[data-preview-animate]').forEach((el) => el.classList.add('is-animated'));
     }
 
     // --- 8. Live Admin Notifications Polling (Bank Transfers, no page reload) ---

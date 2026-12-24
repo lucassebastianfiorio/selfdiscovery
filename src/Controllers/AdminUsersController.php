@@ -9,6 +9,7 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Core\Security;
 use App\Core\Validator;
+use App\Models\User;
 use App\Services\AuditService;
 use App\Services\AuthService;
 use App\Services\PermissionService;
@@ -99,6 +100,89 @@ final class AdminUsersController
             'totalPages' => max(1, (int)ceil($total / $perPage)),
             'total'      => $total,
         ], 'layouts/admin');
+    }
+
+    public function createForm(Request $request): void
+    {
+        $admin = AuthService::requireAdmin($request);
+        PermissionService::requireCapability($admin, 'admin.users.manage');
+
+        Response::view('admin/user-create', [
+            'request'   => $request,
+            'pageTitle' => $request->lang() === 'es' ? 'Nuevo Usuario' : 'New User',
+            'admin'     => $admin,
+        ], 'layouts/admin');
+    }
+
+    public function create(Request $request): void
+    {
+        $admin = AuthService::requireAdmin($request);
+        PermissionService::requireCapability($admin, 'admin.users.manage');
+        if (!Security::verifyCsrf((string)$request->input('_csrf', ''))) {
+            Response::abort(403);
+        }
+
+        $lang = $request->lang();
+        $firstName = trim($request->string('first_name'));
+        $lastName  = trim($request->string('last_name'));
+        $email     = strtolower(trim($request->string('email')));
+        $password  = (string)$request->input('password', '');
+        $confirm   = (string)$request->input('password_confirm', '');
+        $userLang  = in_array($request->string('lang', 'es'), ['en', 'es'], true) ? $request->string('lang', 'es') : 'es';
+        $role      = in_array($request->string('role', 'user'), ['user', 'admin'], true) ? $request->string('role', 'user') : 'user';
+        $isActive  = (string)$request->input('is_active', '1') === '1' ? 1 : 0;
+
+        $backUrl = App::getInstance()->url('/admin/users/new', $lang);
+
+        if (!Validator::name($firstName) || !Validator::email($email)) {
+            Security::flash('error', $lang === 'es' ? 'Nombre o email inválido.' : 'Invalid name or email.');
+            Response::redirect($backUrl);
+        }
+        if (!Validator::password($password)) {
+            Security::flash('error', $lang === 'es' ? 'La contraseña debe tener al menos 8 caracteres.' : 'Password must be at least 8 characters.');
+            Response::redirect($backUrl);
+        }
+        if ($password !== $confirm) {
+            Security::flash('error', $lang === 'es' ? 'Las contraseñas no coinciden.' : 'Passwords do not match.');
+            Response::redirect($backUrl);
+        }
+
+        $exists = Database::fetchValue('SELECT id FROM users WHERE email = ? LIMIT 1', [$email]);
+        if ($exists) {
+            Security::flash('error', $lang === 'es' ? 'Ya existe un usuario registrado con ese email.' : 'A user with that email already exists.');
+            Response::redirect($backUrl);
+        }
+
+        $newId = User::create([
+            'email'         => $email,
+            'password_hash' => Security::hashPassword($password),
+            'first_name'    => $firstName,
+            'last_name'     => $lastName,
+            'lang'          => $userLang,
+            'role'          => $role,
+        ]);
+
+        $now = gmdate('Y-m-d H:i:s');
+        Database::query(
+            'UPDATE users SET is_active = ?, email_verified_at = ?, updated_at = ? WHERE id = ?',
+            [$isActive, $now, $now, $newId]
+        );
+
+        AuditService::log(
+            (int)$admin['id'],
+            'user_created_by_admin',
+            'user',
+            $newId,
+            $request->ipHash(),
+            [],
+            [],
+            ['email' => $email, 'first_name' => $firstName, 'last_name' => $lastName, 'role' => $role, 'lang' => $userLang, 'is_active' => $isActive]
+        );
+
+        Security::flash('success', $lang === 'es'
+            ? ($role === 'admin' ? 'Administrador creado correctamente.' : 'Usuario creado correctamente.')
+            : ($role === 'admin' ? 'Administrator created successfully.' : 'User created successfully.'));
+        Response::redirect(App::getInstance()->url('/admin/users/' . $newId, $lang));
     }
 
     public function bulkUsers(Request $request): void

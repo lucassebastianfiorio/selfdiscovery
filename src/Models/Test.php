@@ -20,7 +20,8 @@ final class Test
         $rows = Database::fetchAll(
             "SELECT t.id, t.slug, t.category, t.icon_name, t.requires_age_gate, t.clinical_warning, t.is_featured, t.supports_partner, t.result_template, t.theme_preset, t.active_version_id,
                     t.availability_status, t.available_from, t.available_until,
-                    tt.title, tt.subtitle, tt.h1, tt.seo_title, tt.seo_description, tt.cta_label, tt.hero_image
+                    tt.title, tt.subtitle, tt.h1, tt.seo_title, tt.seo_description, tt.cta_label, tt.hero_image,
+                    (SELECT MIN(m.estimated_minutes_min) FROM test_modalities m WHERE m.test_version_id = tv.id AND m.is_active = 1) AS est_minutes
              FROM tests t
              INNER JOIN test_versions tv ON tv.id = t.active_version_id AND tv.status = 'published'
              INNER JOIN test_translations tt ON tt.test_version_id = tv.id AND tt.lang = ?

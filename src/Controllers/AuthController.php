@@ -219,6 +219,16 @@ final class AuthController
     {
         $app = App::getInstance();
         $lang = $request->lang();
+        $current = AuthService::currentUser();
+
+        // Admins do not use a regular user account; route directly to /admin
+        if ($current !== null && ($current['role'] ?? '') === 'admin') {
+            unset($_SESSION['_pending_checkout']);
+            if ($next !== '' && str_starts_with($next, '/admin')) {
+                return $app->url($next, $lang);
+            }
+            return $app->url('/admin', $lang);
+        }
 
         if ($next !== '') {
             return $app->url($next, $lang);

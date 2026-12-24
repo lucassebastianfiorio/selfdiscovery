@@ -21,6 +21,10 @@ $perPage = (int)($perPage ?? 20);
         <h1><?php echo $isEs ? 'Gestión de Usuarios' : 'User Management'; ?> <span class="badge badge-muted" style="vertical-align:middle; margin-left:6px;"><?php echo (int)$total; ?></span></h1>
         <p class="body-sm text-secondary" style="margin:0;"><?php echo $isEs ? 'Consulta perfiles, compras, resultados, permisos activos y estado de cada cuenta.' : 'Inspect user profiles, purchases, results, active entitlements, and account status.'; ?></p>
     </div>
+    <a class="btn btn-primary btn-sm" href="<?php echo Security::e($app->url('/admin/users/new', $lang)); ?>">
+        <?php echo Icons::svg('plus', 15); ?>
+        <span><?php echo $isEs ? 'Nuevo Usuario' : 'New User'; ?></span>
+    </a>
 </div>
 
 <div class="card" style="margin-bottom: var(--space-5);">

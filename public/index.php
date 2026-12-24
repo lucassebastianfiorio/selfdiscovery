@@ -44,7 +44,7 @@ if (!$isStatelessRoute) {
 }
 
 // Auto-upgrade DB schema once when a new schema version is deployed (zero overhead afterwards via file cache)
-if (Settings::get('schema_version', '1.0.0') !== '5.2.0') {
+if (Settings::get('schema_version', '1.0.0') !== '5.2.1') {
     $pdo = Database::connection();
     Schema::migrate($pdo);
     Schema::seedLoveLanguageContent($pdo);
@@ -52,9 +52,12 @@ if (Settings::get('schema_version', '1.0.0') !== '5.2.0') {
     CatalogContentSeeder::seedAll($pdo);
     // Clean any legacy "(SHORT)" / "(FULL)" labels from seeded FAQs
     $pdo->exec("UPDATE test_translations SET faq_json = REPLACE(REPLACE(faq_json, ' (SHORT)', ''), ' (FULL)', '') WHERE faq_json LIKE '%(SHORT)%' OR faq_json LIKE '%(FULL)%'");
+    // Normalize any remaining Argentine voseo in seeded Spanish test titles/options to neutral Spanish
+    $pdo->exec("UPDATE test_translations SET title = REPLACE(REPLACE(REPLACE(title, '¿Qué personaje de ficción sos?', '¿Qué personaje de ficción eres?'), '¿Qué edad mental tenés?', '¿Qué edad mental tienes?'), '¿Qué tan difícil es convivir con vos?', '¿Qué tan difícil es convivir contigo?'), h1 = REPLACE(REPLACE(REPLACE(h1, '¿Qué personaje de ficción sos?', '¿Qué personaje de ficción eres?'), '¿Qué edad mental tenés?', '¿Qué edad mental tienes?'), '¿Qué tan difícil es convivir con vos?', '¿Qué tan difícil es convivir contigo?'), seo_title = REPLACE(REPLACE(REPLACE(seo_title, '¿Qué personaje de ficción sos?', '¿Qué personaje de ficción eres?'), '¿Qué edad mental tenés?', '¿Qué edad mental tienes?'), '¿Qué tan difícil es convivir con vos?', '¿Qué tan difícil es convivir contigo?') WHERE lang = 'es'");
+    $pdo->exec("UPDATE test_options SET text_es = REPLACE(REPLACE(text_es, 'de vos\"', 'de ti\"'), '\"acá estoy\"', '\"aquí estoy\"') WHERE text_es LIKE '%de vos\"%' OR text_es LIKE '%\"acá estoy\"%'");
     // Ensure every active paid product has an ARS local price configured so all plans show USD + ARS
     $pdo->exec("UPDATE products SET local_currency = 'ARS', price_local = ROUND(price_usd * 1000, 2) WHERE price_local IS NULL AND price_usd > 0");
-    Settings::set('schema_version', '5.2.0');
+    Settings::set('schema_version', '5.2.1');
     Cache::deleteFile('published_tests_en');
     Cache::deleteFile('published_tests_es');
     Cache::deleteFile('sitemap_xml');
@@ -165,6 +168,8 @@ $router->post('/admin/entitlements/{id}/revoke', [AdminController::class, 'revok
 
 // Usuarios
 $router->get('/admin/users', [AdminUsersController::class, 'index']);
+$router->get('/admin/users/new', [AdminUsersController::class, 'createForm']);
+$router->post('/admin/users/create', [AdminUsersController::class, 'create']);
 $router->post('/admin/users/bulk', [AdminUsersController::class, 'bulkUsers']);
 $router->get('/admin/users/{id}', [AdminUsersController::class, 'show']);
 $router->get('/admin/users/{id}/edit', [AdminUsersController::class, 'editForm']);

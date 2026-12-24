@@ -2,56 +2,81 @@
 declare(strict_types=1);
 
 use App\Core\App;
+use App\Core\CatalogSeeder;
 use App\Core\I18n;
 use App\Core\Icons;
+use App\Core\Illustrations;
 use App\Core\Security;
 
 $app  = App::getInstance();
 $lang = I18n::getInstance()->lang();
 $isEs = $lang === 'es';
+$catCode = (string)($test['category'] ?? 'personality');
+$catLabel = CatalogSeeder::categoryLabel($catCode, $lang);
 ?>
-<section class="hero">
-    <div class="container hero-inner">
-        <span class="badge">
-            <?php echo Icons::svg('sparkles', 13); ?>
-            <span><?php echo $isEs ? 'Versión Gratuita · Análisis Completo de Pago Único' : 'Free Version · One-Time Complete Analysis'; ?></span>
-        </span>
-        <h1 class="display-title"><?php echo Security::e((string)($test['h1'] ?: $test['title'])); ?></h1>
-        <p class="body-lg text-secondary"><?php echo Security::e((string)$test['subtitle']); ?></p>
-
-        <div class="btn-group">
-            <?php if (!empty($completedResult)): ?>
-                <a class="btn btn-primary" href="<?php echo Security::e($app->url('/results/' . $completedResult['result_token'], $lang)); ?>">
-                    <?php echo Icons::svg('check-circle', 16); ?>
-                    <span><?php echo $isEs ? 'Ver Mi Resultado' : 'View My Result'; ?></span>
-                </a>
-                <a class="btn btn-outline" href="<?php echo Security::e($app->url('/tests/' . $test['slug'] . '/start?new=1', $lang)); ?>">
-                    <span><?php echo $isEs ? 'Repetir Evaluación' : 'Retake Assessment'; ?></span>
-                    <?php echo Icons::svg('arrow-right', 16); ?>
-                </a>
-            <?php else: ?>
-                <a class="btn btn-primary" href="<?php echo Security::e($app->url('/tests/' . $test['slug'] . '/start?mode=short', $lang)); ?>">
-                    <span><?php echo $isEs ? 'Comenzar Gratis' : 'Start Free Test'; ?></span>
-                    <?php echo Icons::svg('arrow-right', 16); ?>
-                </a>
-                <a class="btn btn-outline" href="<?php echo Security::e($app->url('/tests/' . $test['slug'] . '/start?mode=full', $lang)); ?>">
-                    <?php echo Icons::svg('sparkles', 15); ?>
-                    <span><?php echo $isEs ? 'Iniciar Evaluación Completa' : 'Start Complete Assessment'; ?></span>
-                </a>
-            <?php endif; ?>
-        </div>
-    </div>
-</section>
-
-<section class="section" style="padding-top: 0;">
+<section class="sd-landing-hero" data-cat-tone="<?php echo Security::e($catCode); ?>">
     <div class="container">
         <nav class="breadcrumbs" aria-label="Breadcrumb">
             <a href="<?php echo Security::e($app->url('/', $lang)); ?>"><?php echo $isEs ? 'Inicio' : 'Home'; ?></a>
             <span class="sep">/</span>
             <a href="<?php echo Security::e($app->url('/tests', $lang)); ?>"><?php echo $isEs ? 'Evaluaciones' : 'Assessments'; ?></a>
             <span class="sep">/</span>
+            <a href="<?php echo Security::e($app->url('/tests?category=' . urlencode($catCode), $lang)); ?>"><?php echo Security::e($catLabel); ?></a>
+            <span class="sep">/</span>
             <span><?php echo Security::e((string)$test['title']); ?></span>
         </nav>
+
+        <div class="sd-landing-hero-grid">
+            <div class="sd-hero-copy">
+                <span class="sd-eyebrow-pill">
+                    <?php echo Icons::svg((string)($test['icon_name'] ?? 'sparkles'), 14); ?>
+                    <span><?php echo Security::e($catLabel); ?> &middot; <?php echo $isEs ? 'Resultado gratuito al instante' : 'Instant free result'; ?></span>
+                </span>
+                <h1 class="sd-hero-title" style="font-size: clamp(2rem, 3.8vw, 2.9rem);"><?php echo Security::e((string)($test['h1'] ?: $test['title'])); ?></h1>
+                <p class="sd-hero-desc"><?php echo Security::e((string)$test['subtitle']); ?></p>
+
+                <div class="sd-hero-actions">
+                    <?php if (!empty($completedResult)): ?>
+                        <a class="btn btn-primary sd-btn-hero" href="<?php echo Security::e($app->url('/results/' . $completedResult['result_token'], $lang)); ?>">
+                            <?php echo Icons::svg('check-circle', 16); ?>
+                            <span><?php echo $isEs ? 'Ver Mi Resultado' : 'View My Result'; ?></span>
+                        </a>
+                        <a class="btn btn-outline sd-btn-hero" href="<?php echo Security::e($app->url('/tests/' . $test['slug'] . '/start?new=1', $lang)); ?>">
+                            <span><?php echo $isEs ? 'Repetir Evaluación' : 'Retake Assessment'; ?></span>
+                            <?php echo Icons::svg('arrow-right', 16); ?>
+                        </a>
+                    <?php else: ?>
+                        <a class="btn btn-primary sd-btn-hero" href="<?php echo Security::e($app->url('/tests/' . $test['slug'] . '/start?mode=short', $lang)); ?>">
+                            <span><?php echo $isEs ? 'Comenzar Gratis' : 'Start Free Test'; ?></span>
+                            <?php echo Icons::svg('arrow-right', 16); ?>
+                        </a>
+                        <a class="btn btn-outline sd-btn-hero" href="<?php echo Security::e($app->url('/tests/' . $test['slug'] . '/start?mode=full', $lang)); ?>">
+                            <?php echo Icons::svg('sparkles', 15); ?>
+                            <span><?php echo $isEs ? 'Evaluación Completa' : 'Complete Assessment'; ?></span>
+                        </a>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <div class="sd-landing-art-card" aria-hidden="true">
+                <?php echo Illustrations::category($catCode, 'sd-landing-svg'); ?>
+                <div class="sd-landing-art-chips">
+                    <span class="sd-pill-glass" style="margin-left:0;">
+                        <?php echo Icons::svg('check-circle', 12); ?>
+                        <span><?php echo $isEs ? 'Sin suscripciones' : 'No subscriptions'; ?></span>
+                    </span>
+                    <span class="sd-pill-glass" style="margin-left:0;">
+                        <?php echo Icons::svg('shield', 12); ?>
+                        <span><?php echo $isEs ? '100% privado' : '100% private'; ?></span>
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="section" style="padding-top: var(--space-4);">
+    <div class="container">
 
         <?php if (!empty($variants)): ?>
             <div class="grid grid-2" style="margin-bottom: var(--space-6);">

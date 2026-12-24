@@ -10,24 +10,33 @@ $app  = App::getInstance();
 $i18n = I18n::getInstance();
 $lang = $i18n->lang();
 $isEs = $lang === 'es';
+$unlockedCount = 0;
+foreach ($results as $r) {
+    if (!empty($r['unlocked'])) {
+        $unlockedCount++;
+    }
+}
 ?>
 <section class="section">
     <div class="container">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap: var(--space-3); margin-bottom: var(--space-6);">
+        <div class="sd-portal-hero">
             <div>
-                <h1 style="margin-bottom: var(--space-1);"><?php echo Security::e($i18n->t('account_welcome', ['name' => $user['first_name']])); ?></h1>
+                <span class="sd-kicker"><?php echo Icons::svg('user', 13); ?> <span><?php echo $isEs ? 'Tu espacio personal' : 'Your personal space'; ?></span></span>
+                <h1 style="margin: 0 0 var(--space-1);"><?php echo Security::e($i18n->t('account_welcome', ['name' => $user['first_name']])); ?></h1>
                 <p class="body-sm text-secondary" style="margin:0;"><?php echo Security::e((string)$user['email']); ?></p>
             </div>
-            <div style="display:flex; gap: var(--space-2); flex-wrap:wrap;">
-                <?php if ($user['role'] === 'admin'): ?>
-                    <a class="btn btn-outline btn-sm" href="<?php echo Security::e($app->url('/admin')); ?>">
-                        <?php echo Icons::svg('settings', 15); ?>
-                        <span><?php echo Security::e($i18n->t('nav_admin')); ?></span>
-                    </a>
-                <?php endif; ?>
+            <div class="sd-portal-stats">
+                <div class="sd-portal-stat">
+                    <strong><?php echo count($results); ?></strong>
+                    <span><?php echo $isEs ? 'Evaluaciones' : 'Assessments'; ?></span>
+                </div>
+                <div class="sd-portal-stat">
+                    <strong><?php echo $unlockedCount; ?></strong>
+                    <span><?php echo $isEs ? 'Informes completos' : 'Full reports'; ?></span>
+                </div>
                 <a class="btn btn-primary btn-sm" href="<?php echo Security::e($app->url('/tests', $lang)); ?>">
                     <?php echo Icons::svg('plus', 15); ?>
-                    <span><?php echo $isEs ? 'Hacer un Test' : 'Take an Assessment'; ?></span>
+                    <span><?php echo $isEs ? 'Nueva Evaluación' : 'New Assessment'; ?></span>
                 </a>
             </div>
         </div>

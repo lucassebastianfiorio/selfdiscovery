@@ -18,6 +18,9 @@ final class PortalController
     public function dashboard(Request $request): void
     {
         $user = AuthService::requireAuth($request);
+        if (($user['role'] ?? '') === 'admin') {
+            Response::redirect(App::getInstance()->url('/admin', $request->lang()));
+        }
         $userId = (int)$user['id'];
         $lang = $request->lang();
 
@@ -74,6 +77,9 @@ final class PortalController
     public function exportData(Request $request): void
     {
         $user = AuthService::requireAuth($request);
+        if (($user['role'] ?? '') === 'admin') {
+            Response::redirect(App::getInstance()->url('/admin', $request->lang()));
+        }
         Security::releaseSessionLock();
         $data = PrivacyService::exportUserData((int)$user['id']);
         Response::sendSecurityHeaders();
@@ -90,9 +96,8 @@ final class PortalController
             Response::abort(403);
         }
         $user = AuthService::requireAuth($request);
-        if ($user['role'] === 'admin') {
-            Security::flash('error', 'Admin accounts cannot be self-deleted here.');
-            Response::redirect(App::getInstance()->url('/account', $request->lang()));
+        if (($user['role'] ?? '') === 'admin') {
+            Response::redirect(App::getInstance()->url('/admin', $request->lang()));
         }
 
         PrivacyService::deleteAccount((int)$user['id'], $request->ipHash());

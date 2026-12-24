@@ -682,7 +682,7 @@ final class CatalogSeeder
             // === 5. Entretenimiento y viralidad (6) ===
             [
                 'slug' => 'fictional-character', 'category' => 'entertainment', 'icon' => 'smile',
-                'name_es' => '¿Qué personaje de ficción sos?', 'name_en' => 'Which Fictional Archetype Are You?',
+                'name_es' => '¿Qué personaje de ficción eres?', 'name_en' => 'Which Fictional Archetype Are You?',
                 'short_es' => 'Asigna un perfil de personaje icónico según tus decisiones, humor y personalidad.',
                 'short_en' => 'Matches you with an iconic fictional character archetype based on your choices.',
                 'full_es' => 'Test recreativo y entretenido que combina tus decisiones cotidianas con arquetipos clásicos de historias: el estratega, el aventurero, el mentor o el rebelde creativo.',
@@ -698,7 +698,7 @@ final class CatalogSeeder
             ],
             [
                 'slug' => 'mental-age', 'category' => 'entertainment', 'icon' => 'clock',
-                'name_es' => '¿Qué edad mental tenés?', 'name_en' => 'What Is Your Mental Age?',
+                'name_es' => '¿Qué edad mental tienes?', 'name_en' => 'What Is Your Mental Age?',
                 'short_es' => 'Propone un resultado recreativo basado en tus hábitos, gustos y forma de ver la vida.',
                 'short_en' => 'Offers a playful recreational result based on your habits and outlook on life.',
                 'full_es' => 'Evaluación ligera y divertida que compara tu curiosidad, pragmatismo y estilo de disfrute con distintas etapas vitales.',
@@ -745,7 +745,7 @@ final class CatalogSeeder
             ],
             [
                 'slug' => 'living-with-you', 'category' => 'entertainment', 'icon' => 'home',
-                'name_es' => '¿Qué tan difícil es convivir con vos?', 'name_en' => 'How Easy Is It to Live With You?',
+                'name_es' => '¿Qué tan difícil es convivir contigo?', 'name_en' => 'How Easy Is It to Live With You?',
                 'short_es' => 'Explora tus hábitos de orden, horarios, comunicación y convivencia cotidiana.',
                 'short_en' => 'Explores your habits around tidiness, routines, communication, and shared living.',
                 'full_es' => 'Test divertido y honesto sobre tus manías domésticas, tolerancia al desorden y estilo para compartir casa con pareja, amigos o familia.',

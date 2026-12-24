@@ -15,6 +15,7 @@ final class AssetBundler
         'layout.css',
         'components.css',
         'evaluation.css',
+        'home.css',
     ];
 
     private const ADMIN_CSS = [
