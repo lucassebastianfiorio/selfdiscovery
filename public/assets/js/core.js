@@ -225,13 +225,29 @@
     });
 
     document.querySelectorAll('[data-print]').forEach((btn) => {
-        btn.addEventListener('click', () => window.print());
+        btn.addEventListener('click', () => {
+            document.body.classList.remove('print-manual-only');
+            window.print();
+        });
+    });
+
+    document.querySelectorAll('[data-print-manual]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            document.body.classList.add('print-manual-only');
+            const cleanup = () => {
+                document.body.classList.remove('print-manual-only');
+                window.removeEventListener('afterprint', cleanup);
+            };
+            window.addEventListener('afterprint', cleanup);
+            window.print();
+            setTimeout(cleanup, 1500);
+        });
     });
 
     // --- 4. Password Visibility Toggle (Eye / Eye-Off) ---
     document.querySelectorAll('[data-password-toggle]').forEach((btn) => {
         btn.addEventListener('click', () => {
-            const wrap = btn.closest('.password-field-wrap');
+            const wrap = btn.closest('.password-field-wrap, .password-wrap');
             if (!wrap) return;
             const input = wrap.querySelector('input');
             if (!input) return;

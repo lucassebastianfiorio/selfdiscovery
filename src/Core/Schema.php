@@ -545,6 +545,10 @@ final class Schema
         self::upgradeToV5($pdo);
         // Idempotent upgrade for V5.2 (Security & Performance indexes + password_changed_at)
         self::upgradeToV52($pdo);
+        // Idempotent upgrade for V5.3 (Couple link order binding + catalog quality gate to draft)
+        self::upgradeToV53($pdo);
+        // Idempotent upgrade for V5.5 (Versioned Dynamic Interpretation Engine tables)
+        self::upgradeToV55($pdo);
     }
 
     private static function addColumnIfMissing(PDO $pdo, string $table, string $column, string $definition): void
@@ -785,6 +789,127 @@ final class Schema
         self::addIndexIfMissing($pdo, 'test_attempts', 'idx_ta_resume_guest', 'KEY idx_ta_resume_guest (guest_session_hash, test_id, status)');
         self::addIndexIfMissing($pdo, 'test_questions', 'idx_tq_variant_enabled_sort', 'KEY idx_tq_variant_enabled_sort (variant_id, is_enabled, sort_order)');
         self::addIndexIfMissing($pdo, 'audit_logs', 'idx_audit_actor_date', 'KEY idx_audit_actor_date (actor_user_id, created_at)');
+    }
+
+    public static function upgradeToV53(PDO $pdo): void
+    {
+        // 1. Bind couple_report orders to a specific couple_links.id so both partners receive access
+        self::addColumnIfMissing($pdo, 'orders', 'context_couple_link_id', 'BIGINT UNSIGNED NULL DEFAULT NULL AFTER context_result_id');
+        self::addIndexIfMissing($pdo, 'orders', 'idx_orders_couple_link', 'KEY idx_orders_couple_link (context_couple_link_id)');
+
+        // 2. Non-destructively move template-generated catalog tests to draft so only validated
+        //    assessments (love-language, enneagram) remain publicly active until curated.
+        //    Historical results, attempts, versions, and questions are preserved intact.
+        $now = gmdate('Y-m-d H:i:s');
+        $stmt = $pdo->prepare(
+            "UPDATE tests
+             SET is_active = 0, availability_status = 'draft', updated_at = ?
+             WHERE slug NOT IN ('love-language', 'enneagram')
+               AND (is_active = 1 OR availability_status = 'active')"
+        );
+        $stmt->execute([$now]);
+    }
+
+    public static function upgradeToV55(PDO $pdo): void
+    {
+        // 1. Band-based interpretations per dimension (versioned)
+        $pdo->exec("CREATE TABLE IF NOT EXISTS test_dimension_bands (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            test_version_id BIGINT UNSIGNED NOT NULL,
+            dimension_code VARCHAR(40) NOT NULL,
+            min_pct TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            max_pct TINYINT UNSIGNED NOT NULL DEFAULT 100,
+            level_code ENUM('low','moderate','high') NOT NULL DEFAULT 'moderate',
+            title_es VARCHAR(180) NOT NULL DEFAULT '',
+            title_en VARCHAR(180) NOT NULL DEFAULT '',
+            summary_es TEXT NULL,
+            summary_en TEXT NULL,
+            daily_examples_json_es JSON NULL,
+            daily_examples_json_en JSON NULL,
+            strengths_json_es JSON NULL,
+            strengths_json_en JSON NULL,
+            frictions_json_es JSON NULL,
+            frictions_json_en JSON NULL,
+            recommendations_json_es JSON NULL,
+            recommendations_json_en JSON NULL,
+            sort_order SMALLINT NOT NULL DEFAULT 0,
+            PRIMARY KEY (id),
+            KEY idx_tdb_ver_dim (test_version_id, dimension_code, min_pct, max_pct),
+            CONSTRAINT fk_tdb_version FOREIGN KEY (test_version_id) REFERENCES test_versions(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+        // 2. Pairwise dimension combination rules (versioned)
+        $pdo->exec("CREATE TABLE IF NOT EXISTS test_combination_rules (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            test_version_id BIGINT UNSIGNED NOT NULL,
+            dim_a_code VARCHAR(40) NOT NULL,
+            min_a TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            max_a TINYINT UNSIGNED NOT NULL DEFAULT 100,
+            dim_b_code VARCHAR(40) NOT NULL,
+            min_b TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            max_b TINYINT UNSIGNED NOT NULL DEFAULT 100,
+            priority SMALLINT NOT NULL DEFAULT 10,
+            title_es VARCHAR(180) NOT NULL DEFAULT '',
+            title_en VARCHAR(180) NOT NULL DEFAULT '',
+            interpretation_es TEXT NULL,
+            interpretation_en TEXT NULL,
+            strengths_json_es JSON NULL,
+            strengths_json_en JSON NULL,
+            frictions_json_es JSON NULL,
+            frictions_json_en JSON NULL,
+            recommendations_json_es JSON NULL,
+            recommendations_json_en JSON NULL,
+            PRIMARY KEY (id),
+            KEY idx_tcr_ver_prio (test_version_id, priority),
+            CONSTRAINT fk_tcr_version FOREIGN KEY (test_version_id) REFERENCES test_versions(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+        // 3. Dynamic general profiles (versioned)
+        $pdo->exec("CREATE TABLE IF NOT EXISTS test_profile_archetypes (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            test_version_id BIGINT UNSIGNED NOT NULL,
+            slug VARCHAR(80) NOT NULL,
+            priority SMALLINT NOT NULL DEFAULT 10,
+            conditions_json JSON NOT NULL,
+            name_es VARCHAR(180) NOT NULL DEFAULT '',
+            name_en VARCHAR(180) NOT NULL DEFAULT '',
+            description_es TEXT NULL,
+            description_en TEXT NULL,
+            traits_json_es JSON NULL,
+            traits_json_en JSON NULL,
+            needs_json_es JSON NULL,
+            needs_json_en JSON NULL,
+            friction_triggers_json_es JSON NULL,
+            friction_triggers_json_en JSON NULL,
+            PRIMARY KEY (id),
+            UNIQUE KEY uq_tpa_ver_slug (test_version_id, slug),
+            KEY idx_tpa_ver_prio (test_version_id, priority),
+            CONSTRAINT fk_tpa_version FOREIGN KEY (test_version_id) REFERENCES test_versions(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+        // 4. Contextual recommendations & 7-day action plan items (versioned)
+        $pdo->exec("CREATE TABLE IF NOT EXISTS test_action_items (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            test_version_id BIGINT UNSIGNED NOT NULL,
+            dimension_code VARCHAR(40) NULL DEFAULT NULL,
+            trigger_level ENUM('any','low','moderate','high') NOT NULL DEFAULT 'any',
+            day_number TINYINT UNSIGNED NULL DEFAULT NULL,
+            priority SMALLINT NOT NULL DEFAULT 10,
+            est_minutes TINYINT UNSIGNED NOT NULL DEFAULT 10,
+            goal_es VARCHAR(200) NOT NULL DEFAULT '',
+            goal_en VARCHAR(200) NOT NULL DEFAULT '',
+            activity_es TEXT NULL,
+            activity_en TEXT NULL,
+            explanation_es TEXT NULL,
+            explanation_en TEXT NULL,
+            observe_es VARCHAR(255) NOT NULL DEFAULT '',
+            observe_en VARCHAR(255) NOT NULL DEFAULT '',
+            reflection_es VARCHAR(255) NOT NULL DEFAULT '',
+            reflection_en VARCHAR(255) NOT NULL DEFAULT '',
+            PRIMARY KEY (id),
+            KEY idx_tai_ver_dim (test_version_id, dimension_code, trigger_level, priority),
+            CONSTRAINT fk_tai_version FOREIGN KEY (test_version_id) REFERENCES test_versions(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     }
 
     public static function seedLoveLanguage(PDO $pdo, string $rootDir): void

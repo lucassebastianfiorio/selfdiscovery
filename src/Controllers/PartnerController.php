@@ -124,12 +124,16 @@ final class PartnerController
         $unlocked = EntitlementService::canAccessCoupleReport((int)$user['id'], (int)$link['test_id'], $linkId);
         $coupleProduct = CatalogService::getCoupleProductForTest((int)$link['test_id']);
         $compat = json_decode((string)$link['compatibility_snapshot_json'], true) ?: [];
+        $insights = $unlocked
+            ? PartnerService::buildInsights($compat, (string)$link['name_a'], (string)$link['name_b'], $request->lang())
+            : null;
 
         Response::view('results/couple-compare', [
             'request'       => $request,
             'pageTitle'     => $request->lang() === 'es' ? 'Informe de Compatibilidad' : 'Couple Compatibility Report',
             'link'          => $link,
             'compat'        => $compat,
+            'insights'      => $insights,
             'unlocked'      => $unlocked,
             'coupleProduct' => $coupleProduct,
             'user'          => $user,

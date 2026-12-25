@@ -168,7 +168,7 @@ final class EntitlementService
         return Database::lastInsertId();
     }
 
-    public static function grantFromProduct(int $userId, int $productId, ?int $orderId, string $grantedBy = 'purchase'): void
+    public static function grantFromProduct(int $userId, int $productId, ?int $orderId, string $grantedBy = 'purchase', ?int $contextCoupleLinkId = null): void
     {
         $product = Database::fetchOne('SELECT duration_days FROM products WHERE id = ?', [$productId]);
         $defaultDuration = $product && $product['duration_days'] !== null ? (int)$product['duration_days'] : null;
@@ -176,6 +176,11 @@ final class EntitlementService
         $items = Database::fetchAll('SELECT item_type, target_id, modality_code, duration_days_override FROM product_items WHERE product_id = ?', [$productId]);
         foreach ($items as $item) {
             $itemType = (string)$item['item_type'];
+            // When an order is bound to a specific couple_link_id, OrderService grants the link-scoped
+            // couple_report entitlement to both partners — skip global test_id grant to avoid leaking across partners.
+            if ($itemType === 'couple_report' && $contextCoupleLinkId !== null) {
+                continue;
+            }
             $targetId = $item['target_id'] !== null ? (int)$item['target_id'] : null;
             $modCode  = !empty($item['modality_code']) ? (string)$item['modality_code'] : ($itemType === 'test_full_report' ? 'full' : null);
             $dur = $item['duration_days_override'] !== null

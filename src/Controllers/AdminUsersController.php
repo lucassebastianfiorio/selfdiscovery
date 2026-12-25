@@ -27,8 +27,7 @@ final class AdminUsersController
         $dateFrom = trim((string)$request->query('from', ''));
         $dateTo   = trim((string)$request->query('to', ''));
         $page     = max(1, (int)$request->query('page', 1));
-        $reqPer   = (int)$request->query('per_page', 20);
-        $perPage  = in_array($reqPer, [10, 15, 20, 25, 50, 100], true) ? $reqPer : 20;
+        $perPage  = AdminController::resolvePerPage($request, 'users', 20);
         $offset   = ($page - 1) * $perPage;
 
         $where  = ['u.deleted_at IS NULL'];

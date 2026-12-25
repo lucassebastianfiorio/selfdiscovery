@@ -19,7 +19,7 @@ final class CatalogContentSeeder
     public static function seedAll(PDO $pdo): void
     {
         $now = gmdate('Y-m-d H:i:s');
-        $tests = $pdo->query("SELECT * FROM tests WHERE slug != 'love-language' ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
+        $tests = $pdo->query("SELECT * FROM tests WHERE slug NOT IN ('love-language', 'enneagram') ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
 
         foreach ($tests as $test) {
             $testId = (int)$test['id'];
@@ -440,10 +440,54 @@ final class CatalogContentSeeder
     }
 
     /**
-     * 26 original, non-copyrighted bilingual question stems per category (8 used in SHORT, 18 in FULL).
+     * Category-tailored, original, non-copyrighted bilingual question stems (neutral ES / EN).
+     * Each category provides 26 distinct prompts (8 used in SHORT, 18 in FULL).
      */
     private static function questionBankForCategory(string $cat, string $titleEn, string $titleEs): array
     {
+        $byCat = [
+            'love_relationships' => [
+                ['es' => 'Cuando quieres demostrarle a alguien que te importa de verdad, ¿qué gesto surge primero?', 'en' => 'When you want to show someone you truly care, which gesture comes first?', 'ctx_es' => 'afecto', 'ctx_en' => 'affection'],
+                ['es' => 'Si percibes distancia o frialdad en un vínculo cercano, ¿cómo sueles reaccionar al inicio?', 'en' => 'If you sense distance or coolness in a close relationship, how do you usually react first?', 'ctx_es' => 'distancia', 'ctx_en' => 'distance'],
+                ['es' => 'En una conversación difícil con tu pareja o alguien especial, ¿qué priorizas?', 'en' => 'During a difficult conversation with your partner or loved one, what do you prioritize?', 'ctx_es' => 'diálogo', 'ctx_en' => 'dialogue'],
+                ['es' => '¿Qué señal te genera mayor tranquilidad y confianza dentro de una relación?', 'en' => 'Which signal gives you the greatest sense of trust and reassurance in a relationship?', 'ctx_es' => 'confianza', 'ctx_en' => 'trust'],
+                ['es' => 'Cuando las expectativas en pareja no coinciden, ¿qué enfoque te resulta más natural?', 'en' => 'When expectations in a relationship do not align, which approach feels most natural?', 'ctx_es' => 'acuerdos', 'ctx_en' => 'agreements'],
+                ['es' => 'Al iniciar un vínculo nuevo, ¿qué aspecto observas con mayor atención?', 'en' => 'When starting a new connection, what do you pay closest attention to?', 'ctx_es' => 'inicio', 'ctx_en' => 'beginning'],
+                ['es' => 'Cuando necesitas apoyo emocional tras un día difícil, ¿qué esperas del otro?', 'en' => 'When you need emotional support after a hard day, what do you hope for from the other person?', 'ctx_es' => 'apoyo', 'ctx_en' => 'support'],
+                ['es' => '¿Cómo equilibras normalmente tu espacio personal con el tiempo compartido?', 'en' => 'How do you typically balance your personal space with shared time?', 'ctx_es' => 'espacio', 'ctx_en' => 'space'],
+            ],
+            'work_career' => [
+                ['es' => 'Cuando lideras o participas en un proyecto con plazo ajustado, ¿qué enfoque tomas primero?', 'en' => 'When leading or joining a project with a tight deadline, what approach do you take first?', 'ctx_es' => 'proyectos', 'ctx_en' => 'projects'],
+                ['es' => '¿Qué tipo de desafío laboral te genera mayor energía y compromiso sostenido?', 'en' => 'Which kind of workplace challenge gives you the highest energy and sustained commitment?', 'ctx_es' => 'motivación', 'ctx_en' => 'motivation'],
+                ['es' => 'En una reunión donde el equipo no logra ponerse de acuerdo, ¿qué rol sueles asumir?', 'en' => 'In a meeting where the team cannot reach agreement, which role do you naturally take?', 'ctx_es' => 'equipo', 'ctx_en' => 'teamwork'],
+                ['es' => 'Al evaluar una nueva oportunidad profesional, ¿qué factor pesa más en tu decisión?', 'en' => 'When evaluating a new career opportunity, which factor weighs most in your decision?', 'ctx_es' => 'carrera', 'ctx_en' => 'career'],
+                ['es' => 'Cuando recibes un objetivo ambiguo sin instrucciones detalladas, ¿cómo avanzas?', 'en' => 'When given an ambiguous goal without detailed instructions, how do you move forward?', 'ctx_es' => 'autonomía', 'ctx_en' => 'autonomy'],
+                ['es' => 'Frente a un error relevante en el trabajo, ¿qué paso consideras más urgente?', 'en' => 'When facing a significant mistake at work, which step do you consider most urgent?', 'ctx_es' => 'errores', 'ctx_en' => 'mistakes'],
+                ['es' => '¿Qué estilo de liderazgo o colaboración saca lo mejor de tu desempeño?', 'en' => 'Which style of leadership or collaboration brings out your best performance?', 'ctx_es' => 'liderazgo', 'ctx_en' => 'leadership'],
+                ['es' => 'Al planificar tu crecimiento profesional a mediano plazo, ¿en qué te enfocas?', 'en' => 'When planning your medium-term professional growth, what do you focus on?', 'ctx_es' => 'crecimiento', 'ctx_en' => 'growth'],
+            ],
+            'psychology_wellbeing' => [
+                ['es' => 'Cuando acumulas demasiadas exigencias en una misma semana, ¿qué señal notas primero en ti?', 'en' => 'When too many demands pile up in the same week, what signal do you notice in yourself first?', 'ctx_es' => 'estrés', 'ctx_en' => 'stress'],
+                ['es' => 'Frente a una emoción intensa o incómoda, ¿cómo tiendes a procesarla habitualmente?', 'en' => 'When facing an intense or uncomfortable emotion, how do you usually process it?', 'ctx_es' => 'emociones', 'ctx_en' => 'emotions'],
+                ['es' => 'Cuando surge una tensión interpersonal, ¿qué estilo de comunicación te sale con mayor facilidad?', 'en' => 'When interpersonal tension arises, which communication style comes most naturally?', 'ctx_es' => 'comunicación', 'ctx_en' => 'communication'],
+                ['es' => 'Si percibes agotamiento mental al final del día, ¿qué estrategia te ayuda más a recuperarte?', 'en' => 'If you feel mentally drained at the end of the day, which strategy helps you recover most?', 'ctx_es' => 'descanso', 'ctx_en' => 'recovery'],
+                ['es' => 'Ante la incertidumbre sobre el futuro cercano, ¿cómo suele responder tu mente?', 'en' => 'When facing uncertainty about the near future, how does your mind usually respond?', 'ctx_es' => 'incertidumbre', 'ctx_en' => 'uncertainty'],
+                ['es' => 'Cuando alguien cruza un límite importante para ti, ¿cuál es tu respuesta más frecuente?', 'en' => 'When someone crosses an important boundary for you, what is your most frequent response?', 'ctx_es' => 'límites', 'ctx_en' => 'boundaries'],
+                ['es' => '¿Qué hábito cotidiano influye con mayor fuerza en tu estabilidad emocional?', 'en' => 'Which everyday habit influences your emotional stability the most?', 'ctx_es' => 'estabilidad', 'ctx_en' => 'stability'],
+                ['es' => 'Cuando notas que te exiges demasiado, ¿qué pensamiento aparece con más frecuencia?', 'en' => 'When you notice yourself over-demanding, which thought shows up most frequently?', 'ctx_es' => 'autoexigencia', 'ctx_en' => 'self-demand'],
+            ],
+            'entertainment' => [
+                ['es' => 'Si pudieras elegir el plan perfecto para un fin de semana libre, ¿qué estilo prefieres?', 'en' => 'If you could pick the ideal plan for a free weekend, which vibe do you prefer?', 'ctx_es' => 'planes', 'ctx_en' => 'plans'],
+                ['es' => 'En un viaje grupal donde algo sale fuera de programa, ¿cómo reaccionas normalmente?', 'en' => 'On a group trip when something goes off-schedule, how do you normally react?', 'ctx_es' => 'viajes', 'ctx_en' => 'travel'],
+                ['es' => 'Al compartir casa o convivencia cotidiana con otras personas, ¿qué detalle te importa más?', 'en' => 'When sharing a home or daily living space with others, which detail matters most to you?', 'ctx_es' => 'convivencia', 'ctx_en' => 'living'],
+                ['es' => '¿Qué rasgo suele notar la gente sobre tu personalidad a los pocos minutos de conocerte?', 'en' => 'Which trait do people usually notice about your personality within minutes of meeting you?', 'ctx_es' => 'impresión', 'ctx_en' => 'impression'],
+                ['es' => 'Cuando miras una película o serie, ¿con qué tipo de protagonista conectas más rápido?', 'en' => 'When watching a movie or series, which kind of protagonist do you connect with fastest?', 'ctx_es' => 'historias', 'ctx_en' => 'stories'],
+                ['es' => 'En una reunión social con amigos, ¿cuál suele ser tu papel más natural?', 'en' => 'At a social gathering with friends, what tends to be your most natural role?', 'ctx_es' => 'amigos', 'ctx_en' => 'friends'],
+                ['es' => 'Ante una señal de alerta en una cita o amistad nueva, ¿qué actitud tomas?', 'en' => 'When spotting a red flag on a date or new friendship, what attitude do you take?', 'ctx_es' => 'señales', 'ctx_en' => 'signals'],
+                ['es' => '¿Qué pequeña manía o costumbre diaria describe mejor tu estilo personal?', 'en' => 'Which small daily quirk or habit best describes your personal style?', 'ctx_es' => 'estilo', 'ctx_en' => 'style'],
+            ],
+        ];
+
         $shared = [
             ['es' => 'Cuando enfrentas una decisión importante sin una respuesta obvia, ¿qué guía principalmente tu elección?', 'en' => 'When facing an important decision with no obvious answer, what primarily guides your choice?', 'ctx_es' => 'decisiones', 'ctx_en' => 'decisions'],
             ['es' => 'En un día cotidiano con múltiples tareas pendientes, ¿qué enfoque te resulta más natural?', 'en' => 'On a busy everyday schedule with competing tasks, which approach feels most natural?', 'ctx_es' => 'rutina', 'ctx_en' => 'routine'],
@@ -472,6 +516,10 @@ final class CatalogContentSeeder
             ['es' => 'Si pudieras ajustar un solo hábito de tu día a día, ¿cuál reflejaría mejor tu prioridad actual?', 'en' => 'If you could refine one daily habit right now, which would best reflect your current priority?', 'ctx_es' => 'hábitos', 'ctx_en' => 'habits'],
             ['es' => "En el contexto de {$titleEs}, ¿qué afirmación resume mejor tu tendencia predominante hoy?", 'en' => "In the context of {$titleEn}, which statement best summarizes your predominant tendency today?", 'ctx_es' => 'síntesis', 'ctx_en' => 'summary'],
         ];
+
+        if (isset($byCat[$cat])) {
+            return array_merge($byCat[$cat], $shared);
+        }
 
         return $shared;
     }

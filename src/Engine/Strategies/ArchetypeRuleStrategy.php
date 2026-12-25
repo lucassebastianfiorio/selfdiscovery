@@ -15,7 +15,11 @@ final class ArchetypeRuleStrategy implements ScoringStrategyInterface
 
     public function evaluate(array $answers, array $dimensions, array $config): array
     {
-        $base = (new DimensionPercentageStrategy())->evaluate($answers, $dimensions, $config);
+        $baseStrategy = (string)($config['base_strategy'] ?? 'dimension_percentage');
+        $base = $baseStrategy === 'weighted_trait'
+            ? (new WeightedTraitStrategy())->evaluate($answers, $dimensions, $config)
+            : (new DimensionPercentageStrategy())->evaluate($answers, $dimensions, $config);
+
         $rules = is_array($config['rules'] ?? null) ? $config['rules'] : [];
 
         foreach ($rules as $rule) {
@@ -25,10 +29,22 @@ final class ArchetypeRuleStrategy implements ScoringStrategyInterface
                 continue;
             }
             $matched = true;
-            foreach ($conditions as $dimCode => $minPct) {
-                if (($base['percentages'][$dimCode] ?? 0) < (int)$minPct) {
-                    $matched = false;
-                    break;
+            foreach ($conditions as $dimCode => $bound) {
+                $pct = (int)($base['percentages'][$dimCode] ?? 0);
+                if (is_array($bound)) {
+                    if (isset($bound['min']) && $pct < (int)$bound['min']) {
+                        $matched = false;
+                        break;
+                    }
+                    if (isset($bound['max']) && $pct > (int)$bound['max']) {
+                        $matched = false;
+                        break;
+                    }
+                } else {
+                    if ($pct < (int)$bound) {
+                        $matched = false;
+                        break;
+                    }
                 }
             }
             if ($matched) {

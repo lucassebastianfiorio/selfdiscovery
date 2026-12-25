@@ -11,6 +11,7 @@
 # Compiled assets
 /public/assets/css/bundle.min.css
 /public/assets/css/admin.bundle.min.css
+/public/assets/js/*.min.js
 
 # OS & Editor files
 .DS_Store

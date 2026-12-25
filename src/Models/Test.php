@@ -21,10 +21,16 @@ final class Test
             "SELECT t.id, t.slug, t.category, t.icon_name, t.requires_age_gate, t.clinical_warning, t.is_featured, t.supports_partner, t.result_template, t.theme_preset, t.active_version_id,
                     t.availability_status, t.available_from, t.available_until,
                     tt.title, tt.subtitle, tt.h1, tt.seo_title, tt.seo_description, tt.cta_label, tt.hero_image,
-                    (SELECT MIN(m.estimated_minutes_min) FROM test_modalities m WHERE m.test_version_id = tv.id AND m.is_active = 1) AS est_minutes
+                    mod_agg.est_minutes
              FROM tests t
              INNER JOIN test_versions tv ON tv.id = t.active_version_id AND tv.status = 'published'
              INNER JOIN test_translations tt ON tt.test_version_id = tv.id AND tt.lang = ?
+             LEFT JOIN (
+                 SELECT test_version_id, MIN(estimated_minutes_min) AS est_minutes
+                 FROM test_modalities
+                 WHERE is_active = 1
+                 GROUP BY test_version_id
+             ) mod_agg ON mod_agg.test_version_id = tv.id
              WHERE t.is_active = 1
              ORDER BY t.sort_order ASC, t.id ASC",
             [$lang]
@@ -72,8 +78,14 @@ final class Test
         }
 
         $rows = Database::fetchAll(
-            'SELECT v.*, (SELECT COUNT(*) FROM test_questions q WHERE q.variant_id = v.id AND q.is_enabled = 1) AS question_count
+            'SELECT v.*, COALESCE(qc.question_count, 0) AS question_count
              FROM test_modalities v
+             LEFT JOIN (
+                 SELECT variant_id, COUNT(*) AS question_count
+                 FROM test_questions
+                 WHERE is_enabled = 1
+                 GROUP BY variant_id
+             ) qc ON qc.variant_id = v.id
              WHERE v.test_version_id = ? AND v.is_active = 1
              ORDER BY v.is_default DESC, v.sort_order ASC, v.id ASC',
             [$versionId]

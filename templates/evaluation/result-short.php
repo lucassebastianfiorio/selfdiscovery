@@ -6,12 +6,13 @@ use App\Core\I18n;
 use App\Core\Icons;
 use App\Core\Security;
 
-$app      = App::getInstance();
-$lang     = I18n::getInstance()->lang();
-$isEs     = $lang === 'es';
-$primary  = $result['primary'];
-$color    = (string)$primary['color_hex'];
-$shareUrl = !empty($result['share_token']) ? $app->url('/share/' . $result['share_token'], $lang) : '';
+$app         = App::getInstance();
+$lang        = I18n::getInstance()->lang();
+$isEs        = $lang === 'es';
+$primary     = $result['primary'];
+$freeSummary = is_array($result['free_summary'] ?? null) ? $result['free_summary'] : null;
+$color       = (string)$primary['color_hex'];
+$shareUrl    = !empty($result['share_token']) ? $app->url('/share/' . $result['share_token'], $lang) : '';
 
 $fullCopy = [];
 if (!empty($fullModality)) {
@@ -52,8 +53,30 @@ $fullMax      = (int)($fullModality['estimated_minutes_max'] ?? 15);
                             <span class="caption text-muted"><?php echo Security::e((string)$test['title']); ?></span>
                         <?php endif; ?>
                     </div>
-                    <h1 style="margin: 0 0 var(--space-2); font-size: clamp(1.5rem, 3vw, 2.1rem); color: <?php echo Security::e($color); ?>;"><?php echo Security::e((string)$primary['name']); ?></h1>
-                    <p class="body-sm text-secondary" style="margin: 0; max-width: 680px;"><?php echo Security::e((string)$primary['teaser']); ?></p>
+                    <h1 style="margin: 0 0 var(--space-2); font-size: clamp(1.5rem, 3vw, 2.1rem); color: <?php echo Security::e($color); ?>;"><?php echo Security::e((string)($freeSummary['profile_name'] ?? $primary['name'])); ?></h1>
+                    <?php if (!empty($freeSummary['primary_name']) && ($freeSummary['profile_name'] ?? '') !== $freeSummary['primary_name']): ?>
+                        <div class="caption text-muted" style="margin-bottom: var(--space-2);">
+                            <?php echo $isEs ? 'Dimensión predominante:' : 'Predominant dimension:'; ?>
+                            <strong style="color: var(--text-primary);"><?php echo Security::e((string)$freeSummary['primary_name']); ?></strong>
+                            (<?php echo (int)($freeSummary['primary_percentage'] ?? $primary['percentage']); ?>% &middot; <?php echo Security::e((string)($freeSummary['primary_level'] ?? '')); ?>)
+                        </div>
+                    <?php endif; ?>
+                    <?php if (!empty($result['wing']) || !empty($primary['center'])): ?>
+                        <div style="display:flex; align-items:center; gap: var(--space-2); flex-wrap:wrap; margin-bottom: var(--space-3);">
+                            <?php if (!empty($result['wing'])): ?>
+                                <span class="badge" style="margin:0;">
+                                    <?php echo Icons::svg('compass', 13); ?>
+                                    <span><?php echo $isEs ? 'Ala dominante:' : 'Dominant wing:'; ?> <strong><?php echo Security::e((string)$result['wing']['notation']); ?></strong> &middot; <?php echo Security::e((string)$result['wing']['name']); ?></span>
+                                </span>
+                            <?php endif; ?>
+                            <?php if (!empty($primary['center'])): ?>
+                                <span class="badge badge-info" style="margin:0;">
+                                    <span><?php echo $isEs ? 'Centro:' : 'Center:'; ?> <?php echo Security::e((string)$primary['center']); ?></span>
+                                </span>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
+                    <p class="body-sm text-secondary" style="margin: 0; max-width: 680px;"><?php echo Security::e((string)($freeSummary['profile_description'] ?? $primary['teaser'])); ?></p>
                 </div>
 
                 <?php if ($shareUrl !== '' || $user === null): ?>
@@ -73,6 +96,57 @@ $fullMax      = (int)($fullModality['estimated_minutes_max'] ?? 15);
                     </div>
                 <?php endif; ?>
             </div>
+
+            <?php if ($freeSummary !== null): ?>
+                <div class="free-summary-grid" style="margin-top: var(--space-5); padding-top: var(--space-5); border-top: 1px solid var(--border);">
+                    <?php if (!empty($freeSummary['highlights'])): ?>
+                        <div class="dim-bar-card">
+                            <strong style="display:block; margin-bottom: var(--space-2); color:var(--text-primary);"><?php echo $isEs ? 'Rasgos destacados de tu perfil' : 'Key profile highlights'; ?></strong>
+                            <ul class="clean-list body-sm">
+                                <?php foreach ($freeSummary['highlights'] as $hl): ?>
+                                    <li><span class="check-icon"><?php echo Icons::svg('check', 14); ?></span><span><?php echo Security::e((string)$hl); ?></span></li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </div>
+                    <?php endif; ?>
+
+                    <?php if (!empty($freeSummary['mini_map'])): ?>
+                        <div class="dim-bar-card">
+                            <strong style="display:block; margin-bottom: var(--space-2); color:var(--text-primary);"><?php echo $isEs ? 'Vista rápida de tus dimensiones' : 'Dimension map preview'; ?></strong>
+                            <div style="display:flex; flex-direction:column; gap:8px;">
+                                <?php foreach (array_slice($freeSummary['mini_map'], 0, 6) as $mm): ?>
+                                    <div>
+                                        <div class="dim-bar-head" style="margin-bottom:3px; font-size:0.84rem;">
+                                            <span><?php echo Security::e((string)$mm['name']); ?></span>
+                                            <span><strong><?php echo (int)$mm['percentage']; ?>%</strong> <span class="caption text-muted">&middot; <?php echo Security::e((string)$mm['level_label']); ?></span></span>
+                                        </div>
+                                        <div class="eval-progress-track" style="height:7px;">
+                                            <div class="eval-progress-fill" style="width:<?php echo (int)$mm['percentage']; ?>%; background:<?php echo Security::e((string)$mm['color_hex']); ?>;"></div>
+                                        </div>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                </div>
+
+                <?php if (!empty($freeSummary['top_strength']) || !empty($freeSummary['top_friction'])): ?>
+                    <div class="free-summary-grid" style="margin-top: var(--space-3);">
+                        <?php if (!empty($freeSummary['top_strength'])): ?>
+                            <div class="dim-bar-card" style="border-left: 3px solid var(--success);">
+                                <div class="caption" style="color:var(--success-text); font-weight:700; margin-bottom:4px;"><?php echo $isEs ? 'FORTALEZA PRINCIPAL' : 'KEY STRENGTH'; ?></div>
+                                <p class="body-sm text-secondary" style="margin:0;"><?php echo Security::e((string)$freeSummary['top_strength']); ?></p>
+                            </div>
+                        <?php endif; ?>
+                        <?php if (!empty($freeSummary['top_friction'])): ?>
+                            <div class="dim-bar-card" style="border-left: 3px solid var(--warning);">
+                                <div class="caption" style="color:var(--warning-text); font-weight:700; margin-bottom:4px;"><?php echo $isEs ? 'POSIBLE PUNTO DE FRICCIÓN' : 'POSSIBLE FRICTION POINT'; ?></div>
+                                <p class="body-sm text-secondary" style="margin:0;"><?php echo Security::e((string)$freeSummary['top_friction']); ?></p>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
+            <?php endif; ?>
         </div>
 
         <!-- 2. Full-Width Horizontal Unlock Plans Section -->

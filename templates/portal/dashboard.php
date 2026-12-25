@@ -160,15 +160,22 @@ foreach ($results as $r) {
                 ? 'Tienes control total sobre tu cuenta y tus datos personales.'
                 : 'You have full control over your account and personal data.'; ?></p>
             <?php if ($user['role'] !== 'admin'): ?>
-                <div style="display:flex; gap: var(--space-3); flex-wrap:wrap; align-items:center;">
-                    <form method="post" action="<?php echo Security::e($app->url('/account/privacy/delete', $lang)); ?>" data-confirm="<?php echo Security::e($isEs ? '¿Seguro que deseas eliminar tu cuenta y todos tus datos?' : 'Are you sure you want to permanently delete your account?'); ?>">
-                        <input type="hidden" name="_csrf" value="<?php echo Security::e(Security::csrfToken()); ?>">
-                        <button type="submit" class="btn btn-destructive btn-sm">
-                            <?php echo Icons::svg('trash', 14); ?>
-                            <span><?php echo $isEs ? 'Eliminar Mi Cuenta' : 'Delete My Account'; ?></span>
-                        </button>
-                    </form>
-                </div>
+                <form method="post" action="<?php echo Security::e($app->url('/account/privacy/delete', $lang)); ?>" data-confirm="<?php echo Security::e($isEs ? '¿Seguro que deseas eliminar permanentemente tu cuenta y todos tus datos?' : 'Are you sure you want to permanently delete your account and all your data?'); ?>" style="max-width: 420px;">
+                    <input type="hidden" name="_csrf" value="<?php echo Security::e(Security::csrfToken()); ?>">
+                    <div class="field" style="margin-bottom: var(--space-3);">
+                        <label for="delete-account-password"><?php echo $isEs ? 'Confirma tu contraseña actual para eliminar la cuenta' : 'Confirm your current password to delete your account'; ?></label>
+                        <div class="password-wrap">
+                            <input id="delete-account-password" type="password" name="current_password" required autocomplete="current-password" placeholder="<?php echo Security::e($isEs ? 'Tu contraseña actual' : 'Your current password'); ?>">
+                            <button type="button" class="password-toggle" data-password-toggle aria-label="<?php echo Security::e($isEs ? 'Mostrar contraseña' : 'Show password'); ?>">
+                                <?php echo Icons::svg('eye', 16); ?>
+                            </button>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-destructive btn-sm">
+                        <?php echo Icons::svg('trash', 14); ?>
+                        <span><?php echo $isEs ? 'Eliminar Mi Cuenta' : 'Delete My Account'; ?></span>
+                    </button>
+                </form>
             <?php endif; ?>
         </div>
     </div>

@@ -20,6 +20,9 @@ $currentPath = isset($request) ? $request->path() : '/';
 $suffix = $currentPath === '/' ? '/' : $currentPath;
 $enUrl = $app->url('/en' . $suffix);
 $esUrl = $app->url('/es' . $suffix);
+$canonicalUrl = $lang === 'es' ? $esUrl : $enUrl;
+$fullTitle = ($pageTitle ?? $site) . ' — ' . $site;
+$metaDesc = !empty($metaDescription) ? (string)$metaDescription : (string)$i18n->t('footer_desc');
 ?>
 <!DOCTYPE html>
 <html lang="<?php echo Security::e($lang); ?>">
@@ -27,20 +30,36 @@ $esUrl = $app->url('/es' . $suffix);
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="light dark">
-    <title><?php echo Security::e(($pageTitle ?? $site) . ' — ' . $site); ?></title>
+    <title><?php echo Security::e($fullTitle); ?></title>
     <script src="<?php echo Security::e($app->asset('js/theme-init.js')); ?>"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?php echo Security::e(AssetBundler::publicCssUrl()); ?>">
-    <?php if (!empty($metaDescription)): ?>
-        <meta name="description" content="<?php echo Security::e((string)$metaDescription); ?>">
-    <?php endif; ?>
+    <meta name="description" content="<?php echo Security::e($metaDesc); ?>">
     <?php if (!empty($noindex)): ?>
         <meta name="robots" content="noindex, nofollow">
+    <?php else: ?>
+        <link rel="canonical" href="<?php echo Security::e($canonicalUrl); ?>">
     <?php endif; ?>
     <link rel="alternate" hreflang="en" href="<?php echo Security::e($enUrl); ?>">
     <link rel="alternate" hreflang="es" href="<?php echo Security::e($esUrl); ?>">
+    <link rel="alternate" hreflang="x-default" href="<?php echo Security::e($enUrl); ?>">
+    <meta property="og:type" content="<?php echo Security::e((string)($ogType ?? 'website')); ?>">
+    <meta property="og:site_name" content="<?php echo Security::e($site); ?>">
+    <meta property="og:title" content="<?php echo Security::e($fullTitle); ?>">
+    <meta property="og:description" content="<?php echo Security::e($metaDesc); ?>">
+    <meta property="og:url" content="<?php echo Security::e($canonicalUrl); ?>">
+    <meta property="og:locale" content="<?php echo $isEs ? 'es_ES' : 'en_US'; ?>">
+    <meta property="og:locale:alternate" content="<?php echo $isEs ? 'en_US' : 'es_ES'; ?>">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="<?php echo Security::e($fullTitle); ?>">
+    <meta name="twitter:description" content="<?php echo Security::e($metaDesc); ?>">
+    <?php if (!empty($jsonLd) && is_array($jsonLd)): ?>
+        <?php foreach ($jsonLd as $schemaBlock): ?>
+            <script type="application/ld+json"><?php echo json_encode($schemaBlock, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?></script>
+        <?php endforeach; ?>
+    <?php endif; ?>
 </head>
 <body>
     <header class="site-header">
@@ -183,6 +202,6 @@ $esUrl = $app->url('/es' . $suffix);
         </div>
     </footer>
 
-    <script src="<?php echo Security::e($app->asset('js/core.js')); ?>" defer></script>
+    <script src="<?php echo Security::e(AssetBundler::jsUrl('core.js')); ?>" defer></script>
 </body>
 </html>

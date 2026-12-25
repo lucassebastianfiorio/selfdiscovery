@@ -9,7 +9,7 @@ use App\Core\Security;
 $app  = App::getInstance();
 $lang = I18n::getInstance()->lang();
 $isEs = $lang === 'es';
-$continueUrl = $continueUrl ?? $app->url('/tests/' . $test['slug'] . '/start?age_confirmed=1', $lang);
+$confirmAction = $confirmAction ?? $app->url('/tests/' . $test['slug'] . '/age-confirm', $lang);
 ?>
 <section class="section">
     <div class="container">
@@ -25,10 +25,23 @@ $continueUrl = $continueUrl ?? $app->url('/tests/' . $test['slug'] . '/start?age
                     : 'This assessment explores intimacy and relationship topics with a respectful, educational approach and is intended exclusively for adults 18 and older.'; ?>
             </p>
             <div class="btn-group">
-                <a class="btn btn-primary" href="<?php echo Security::e($continueUrl); ?>">
-                    <?php echo Icons::svg('check-circle', 16); ?>
-                    <span><?php echo $isEs ? 'Confirmo que soy mayor de 18 años' : 'I confirm I am 18 or older'; ?></span>
-                </a>
+                <form method="post" action="<?php echo Security::e((string)$confirmAction); ?>" style="display:inline;">
+                    <input type="hidden" name="_csrf" value="<?php echo Security::e(Security::csrfToken()); ?>">
+                    <input type="hidden" name="confirm_18" value="1">
+                    <?php if (!empty($mode)): ?>
+                        <input type="hidden" name="mode" value="<?php echo Security::e((string)$mode); ?>">
+                    <?php endif; ?>
+                    <?php if (!empty($invite)): ?>
+                        <input type="hidden" name="invite" value="<?php echo Security::e((string)$invite); ?>">
+                    <?php endif; ?>
+                    <?php if (!empty($newFlag)): ?>
+                        <input type="hidden" name="new" value="<?php echo Security::e((string)$newFlag); ?>">
+                    <?php endif; ?>
+                    <button type="submit" class="btn btn-primary">
+                        <?php echo Icons::svg('check-circle', 16); ?>
+                        <span><?php echo $isEs ? 'Confirmo que soy mayor de 18 años' : 'I confirm I am 18 or older'; ?></span>
+                    </button>
+                </form>
                 <a class="btn btn-outline" href="<?php echo Security::e($app->url('/tests', $lang)); ?>">
                     <?php echo $isEs ? 'Volver al catálogo' : 'Back to catalog'; ?>
                 </a>

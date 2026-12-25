@@ -10,7 +10,7 @@ use App\Services\AnalyticsService;
 use App\Services\AuthService;
 
 /**
- * Public, non-sensitive share card for FREE SHORT results (zero PII exposed).
+ * Public, non-sensitive share card for finalized results (exposes only primary profile & teaser, zero PII or Full report data).
  */
 final class ShareController
 {
@@ -22,12 +22,12 @@ final class ShareController
         }
 
         $row = Database::fetchOne(
-            "SELECT r.test_id, r.test_version_id, r.primary_code, r.percentages_json, r.interpretation_snapshot_json,
+            "SELECT r.test_id, r.test_version_id, r.modality_code, r.primary_code, r.percentages_json, r.interpretation_snapshot_json,
                     t.slug AS test_slug, tt.title AS test_title
              FROM test_results r
              INNER JOIN tests t ON t.id = r.test_id
              LEFT JOIN test_translations tt ON tt.test_version_id = r.test_version_id AND tt.lang = ?
-             WHERE r.share_token = ? AND r.modality_code = 'short'
+             WHERE r.share_token = ?
              LIMIT 1",
             [$request->lang(), $shareToken]
         );
@@ -44,7 +44,7 @@ final class ShareController
 
         AnalyticsService::track('free_result_shared', [
             'test_id'       => (int)$row['test_id'],
-            'modality_code' => 'short',
+            'modality_code' => (string)($row['modality_code'] ?? 'short'),
             'lang'          => $lang,
         ]);
 

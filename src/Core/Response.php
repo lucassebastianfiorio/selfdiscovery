@@ -14,13 +14,22 @@ final class Response
         header('X-Frame-Options: DENY');
         header('Referrer-Policy: strict-origin-when-cross-origin');
         header('Permissions-Policy: geolocation=(), microphone=(), camera=()');
-        header("Content-Security-Policy: default-src 'self'; object-src 'none'; script-src 'self' https://js.stripe.com https://sdk.mercadopago.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://api.stripe.com https://api.mercadopago.com; frame-src https://js.stripe.com https://hooks.stripe.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://checkout.stripe.com https://www.mercadopago.com.ar https://www.mercadopago.com;");
-
         $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
             || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+        $csp = "default-src 'self'; object-src 'none'; worker-src 'none'; manifest-src 'self'; "
+            . "script-src 'self' https://js.stripe.com https://sdk.mercadopago.com; "
+            . "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+            . "font-src 'self' https://fonts.gstatic.com; "
+            . "img-src 'self' data: https:; "
+            . "connect-src 'self' https://api.stripe.com https://api.mercadopago.com; "
+            . "frame-src https://js.stripe.com https://hooks.stripe.com; "
+            . "frame-ancestors 'none'; base-uri 'self'; "
+            . "form-action 'self' https://checkout.stripe.com https://www.mercadopago.com.ar https://www.mercadopago.com;";
         if ($isHttps) {
+            $csp .= ' upgrade-insecure-requests;';
             header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
         }
+        header('Content-Security-Policy: ' . $csp);
     }
 
     public static function sendNoCacheHeaders(bool $noindex = false): void

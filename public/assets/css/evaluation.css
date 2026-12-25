@@ -756,7 +756,63 @@
         padding: 12px !important;
     }
 
-    h1 { font-size: 1.55rem !important; }
-    h2 { font-size: 1.18rem !important; margin-bottom: 10px !important; }
-    h3 { font-size: 0.98rem !important; }
+    h1 { font-size: 1.55rem !important; break-after: avoid; }
+    h2 { font-size: 1.18rem !important; margin-bottom: 10px !important; break-after: avoid; }
+    h3 { font-size: 0.98rem !important; break-after: avoid; }
+
+    .report-keep-together {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+    }
+
+    .print-page-break {
+        break-before: page !important;
+        page-break-before: always !important;
+    }
+
+    body.print-manual-only .report-section:not(.personal-manual-card) {
+        display: none !important;
+    }
+
+    body.print-manual-only .personal-manual-card {
+        break-before: auto !important;
+        page-break-before: auto !important;
+    }
+}
+
+/* Rich Report Grids (Free & Full) */
+.free-summary-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-4);
+}
+
+@media (min-width: 768px) {
+    .free-summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.deep-dims-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.plan-7-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-3);
+}
+
+@media (min-width: 768px) {
+    .plan-7-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 1080px) {
+    .plan-7-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
 }

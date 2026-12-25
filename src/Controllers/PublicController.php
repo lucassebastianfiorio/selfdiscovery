@@ -21,35 +21,61 @@ final class PublicController
 {
     public function home(Request $request): void
     {
+        $app = App::getInstance();
         $i18n = I18n::getInstance();
         $lang = $request->lang();
         $tests = Test::listPublished($lang);
         $user = AuthService::currentUser();
         $userId = $user !== null ? (int)$user['id'] : null;
 
+        $jsonLd = [[
+            '@context'    => 'https://schema.org',
+            '@type'       => 'WebSite',
+            'name'        => (string)$app->config('app.name', 'SelfDiscovery'),
+            'url'         => $app->url('/', $lang),
+            'inLanguage'  => $lang,
+            'description' => $i18n->t('home_hero_desc'),
+        ]];
+
         Response::view('public/home', [
-            'request'      => $request,
-            'pageTitle'    => $i18n->t('site_tagline'),
-            'tests'        => $tests,
-            'completedMap' => AnswerRepository::completedTestMap($userId),
-            'user'         => $user,
+            'request'         => $request,
+            'pageTitle'       => $i18n->t('site_tagline'),
+            'metaDescription' => $i18n->t('home_hero_desc'),
+            'jsonLd'          => $jsonLd,
+            'tests'           => $tests,
+            'completedMap'    => AnswerRepository::completedTestMap($userId),
+            'user'            => $user,
         ]);
     }
 
     public function testsIndex(Request $request): void
     {
+        $app = App::getInstance();
         $i18n = I18n::getInstance();
         $lang = $request->lang();
         $tests = Test::listPublished($lang);
         $user = AuthService::currentUser();
         $userId = $user !== null ? (int)$user['id'] : null;
 
+        $jsonLd = [[
+            '@context'        => 'https://schema.org',
+            '@type'           => 'BreadcrumbList',
+            'itemListElement' => [
+                ['@type' => 'ListItem', 'position' => 1, 'name' => $i18n->t('nav_home'), 'item' => $app->url('/', $lang)],
+                ['@type' => 'ListItem', 'position' => 2, 'name' => $i18n->t('nav_tests'), 'item' => $app->url('/tests', $lang)],
+            ],
+        ]];
+
         Response::view('public/tests-index', [
-            'request'      => $request,
-            'pageTitle'    => $i18n->t('nav_tests'),
-            'tests'        => $tests,
-            'completedMap' => AnswerRepository::completedTestMap($userId),
-            'user'         => $user,
+            'request'         => $request,
+            'pageTitle'       => $i18n->t('nav_tests'),
+            'metaDescription' => $lang === 'es'
+                ? 'Explora evaluaciones de autoconocimiento, personalidad y relaciones con resultado gratuito inmediato e informes completos permanentes.'
+                : 'Explore self-discovery, personality, and relationship assessments with instant free insights and permanent full reports.',
+            'jsonLd'          => $jsonLd,
+            'tests'           => $tests,
+            'completedMap'    => AnswerRepository::completedTestMap($userId),
+            'user'            => $user,
         ]);
     }
 
@@ -81,10 +107,44 @@ final class PublicController
             'lang'    => $lang,
         ]);
 
+        $app = App::getInstance();
+        $i18n = I18n::getInstance();
+        $jsonLd = [[
+            '@context'        => 'https://schema.org',
+            '@type'           => 'BreadcrumbList',
+            'itemListElement' => [
+                ['@type' => 'ListItem', 'position' => 1, 'name' => $i18n->t('nav_home'), 'item' => $app->url('/', $lang)],
+                ['@type' => 'ListItem', 'position' => 2, 'name' => $i18n->t('nav_tests'), 'item' => $app->url('/tests', $lang)],
+                ['@type' => 'ListItem', 'position' => 3, 'name' => (string)$test['title'], 'item' => $app->url('/tests/' . $test['slug'], $lang)],
+            ],
+        ]];
+        if (!empty($test['faqs']) && is_array($test['faqs'])) {
+            $faqEntities = [];
+            foreach ($test['faqs'] as $faq) {
+                $qText = trim((string)($faq['q'] ?? ''));
+                $aText = trim((string)($faq['a'] ?? ''));
+                if ($qText !== '' && $aText !== '') {
+                    $faqEntities[] = [
+                        '@type'          => 'Question',
+                        'name'           => $qText,
+                        'acceptedAnswer' => ['@type' => 'Answer', 'text' => $aText],
+                    ];
+                }
+            }
+            if (!empty($faqEntities)) {
+                $jsonLd[] = [
+                    '@context'   => 'https://schema.org',
+                    '@type'      => 'FAQPage',
+                    'mainEntity' => $faqEntities,
+                ];
+            }
+        }
+
         Response::view('public/test-landing', [
             'request'          => $request,
             'pageTitle'        => (string)($test['seo_title'] ?: $test['title']),
             'metaDescription'  => (string)$test['seo_description'],
+            'jsonLd'           => $jsonLd,
             'test'             => $test,
             'variants'         => $variants,
             'fullPricingUsd'   => $fullPricingUsd,

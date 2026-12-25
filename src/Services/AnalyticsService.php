@@ -29,7 +29,7 @@ final class AnalyticsService
                     isset($context['product_id']) ? (int)$context['product_id'] : null,
                     isset($context['gateway']) ? substr((string)$context['gateway'], 0, 30) : null,
                     !empty($context['promo_applied']) ? 1 : 0,
-                    in_array($context['lang'] ?? 'en', ['en', 'es'], true) ? $context['lang'] : 'en',
+                    in_array($context['lang'] ?? '', ['en', 'es'], true) ? (string)$context['lang'] : 'en',
                     !empty($context['metadata']) ? json_encode($context['metadata'], JSON_UNESCAPED_UNICODE) : null,
                     gmdate('Y-m-d H:i:s'),
                 ]

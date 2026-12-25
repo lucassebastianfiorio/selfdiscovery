@@ -10,9 +10,19 @@ final class AnswerRepository
 {
     private const GUEST_COOKIE = 'SDT_GUEST';
     private const GUEST_TTL    = 1209600; // 14 days
+    private static ?string $cachedGuestHash = null;
+
+    public static function resetGuestCache(): void
+    {
+        self::$cachedGuestHash = null;
+    }
 
     public static function guestSessionHash(): string
     {
+        if (self::$cachedGuestHash !== null) {
+            return self::$cachedGuestHash;
+        }
+
         Security::startSession();
 
         $token = null;
@@ -47,7 +57,8 @@ final class AnswerRepository
             $_COOKIE[self::GUEST_COOKIE] = $token;
         }
 
-        return hash('sha256', $token);
+        self::$cachedGuestHash = hash('sha256', $token);
+        return self::$cachedGuestHash;
     }
 
     public static function findOrCreateAttempt(array $test, array $version, array $variant, string $lang, ?array $user, bool $forceNew = false): array
@@ -65,7 +76,7 @@ final class AnswerRepository
                 )
                 : Database::fetchOne(
                     "SELECT * FROM test_attempts
-                     WHERE guest_session_hash = ? AND test_id = ? AND test_version_id = ? AND variant_id = ? AND status IN ('started','in_progress')
+                     WHERE guest_session_hash = ? AND user_id IS NULL AND test_id = ? AND test_version_id = ? AND variant_id = ? AND status IN ('started','in_progress')
                      ORDER BY id DESC LIMIT 1",
                     [$guestHash, (int)$test['id'], (int)$version['id'], (int)$variant['id']]
                 );
@@ -177,9 +188,11 @@ final class AnswerRepository
 
         $enrichedAnswers = Database::fetchAll(
             'SELECT aa.question_id, aa.option_id, aa.selected_options_json, aa.numeric_value,
-                    o.dimension_code, o.weight, o.weights_json
+                    o.dimension_code, o.weight, o.weights_json,
+                    q.config_json AS question_config_json
              FROM attempt_answers aa
              LEFT JOIN test_options o ON o.id = aa.option_id
+             LEFT JOIN test_questions q ON q.id = aa.question_id
              WHERE aa.attempt_id = ?',
             [(int)$attempt['id']]
         );
@@ -218,10 +231,11 @@ final class AnswerRepository
                         $mo = $multiOptsById[(int)$oid] ?? null;
                         if ($mo !== null) {
                             $expanded[] = [
-                                'dimension_code' => $mo['dimension_code'],
-                                'weight'         => $mo['weight'],
-                                'weights_json'   => $mo['weights_json'],
-                                'numeric_value'  => $row['numeric_value'],
+                                'dimension_code'       => $mo['dimension_code'],
+                                'weight'               => $mo['weight'],
+                                'weights_json'         => $mo['weights_json'],
+                                'numeric_value'        => $row['numeric_value'],
+                                'question_config_json' => $row['question_config_json'] ?? null,
                             ];
                         }
                     }
@@ -269,8 +283,37 @@ final class AnswerRepository
             $snapshot['dimensions'][$code] = $entry;
         }
 
+        // Freeze versioned rich interpretation (ES & EN) immutably in the result snapshot
+        $testRow = Database::fetchOne('SELECT slug FROM tests WHERE id = ? LIMIT 1', [(int)$attempt['test_id']]);
+        $testSlug = (string)($testRow['slug'] ?? '');
+        $trRows = Database::fetchAll('SELECT lang, title FROM test_translations WHERE test_version_id = ?', [(int)$attempt['test_version_id']]);
+        $titles = array_column($trRows, 'title', 'lang');
+        $versionRules = InterpretationEngine::loadVersionRules((int)$attempt['test_version_id']);
+
+        $snapshot['rich_report_es'] = InterpretationEngine::buildReport(
+            $testSlug,
+            (string)($titles['es'] ?? $testSlug),
+            'es',
+            $eval['percentages'],
+            $snapshot['dimensions'],
+            (string)$eval['primary_code'],
+            $eval['secondary_code'] !== null ? (string)$eval['secondary_code'] : null,
+            $versionRules
+        );
+        $snapshot['rich_report_en'] = InterpretationEngine::buildReport(
+            $testSlug,
+            (string)($titles['en'] ?? $testSlug),
+            'en',
+            $eval['percentages'],
+            $snapshot['dimensions'],
+            (string)$eval['primary_code'],
+            $eval['secondary_code'] !== null ? (string)$eval['secondary_code'] : null,
+            $versionRules
+        );
+
         $token = Security::randomToken(32);
-        $shareToken = ($modality['access_policy'] ?? 'free') === 'free' ? substr(Security::randomToken(16), 0, 24) : null;
+        // Generate a non-sensitive public share token for all finalized results (ShareController only exposes primary profile + teaser, never PII or Full report)
+        $shareToken = substr(Security::randomToken(16), 0, 24);
         $now = gmdate('Y-m-d H:i:s');
 
         Database::transaction(function () use ($attempt, $algorithm, $modalityCode, $eval, $snapshot, $token, $shareToken, $now): void {

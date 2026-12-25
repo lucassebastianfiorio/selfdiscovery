@@ -48,14 +48,22 @@ $comparison = $compat['comparison'] ?? [];
                             ? ' · $' . number_format((float)$coupleProduct['price_local'], 2, ',', '.') . ' ' . (string)($coupleProduct['local_currency'] ?: 'ARS')
                             : '';
                         ?>
-                        <a class="btn btn-primary" href="<?php echo Security::e($app->url('/checkout?product=' . urlencode((string)$coupleProduct['slug']), $lang)); ?>">
+                        <a class="btn btn-primary" href="<?php echo Security::e($app->url('/checkout?product=' . urlencode((string)$coupleProduct['slug']) . '&couple_link=' . (int)$link['id'], $lang)); ?>">
                             <?php echo Icons::svg('lock', 15); ?>
                             <span><?php echo $isEs ? 'Desbloquear por ' . $cUsd . $cLocal : 'Unlock for ' . $cUsd . $cLocal; ?></span>
                         </a>
                     <?php endif; ?>
                 </div>
             <?php else: ?>
-                <div class="dim-bars-grid">
+                <?php if (!empty($insights)): ?>
+                    <div class="card" style="background: var(--surface-secondary); margin-bottom: var(--space-5);">
+                        <span class="badge" style="margin-bottom: var(--space-2);"><?php echo Security::e((string)$insights['band_label']); ?></span>
+                        <h2 style="margin-top:0;"><?php echo $isEs ? 'Dinámica General de la Pareja' : 'Overall Couple Dynamic'; ?></h2>
+                        <p class="body-sm text-secondary" style="margin:0;"><?php echo Security::e((string)$insights['summary']); ?></p>
+                    </div>
+                <?php endif; ?>
+
+                <div class="dim-bars-grid" style="margin-bottom: var(--space-5);">
                     <?php foreach ($comparison as $code => $row): ?>
                         <?php $dimName = $isEs ? ($row['name_es'] ?? $code) : ($row['name_en'] ?? $code); ?>
                         <div class="dim-bar-card">
@@ -69,6 +77,57 @@ $comparison = $compat['comparison'] ?? [];
                         </div>
                     <?php endforeach; ?>
                 </div>
+
+                <?php if (!empty($insights)): ?>
+                    <div class="grid-2" style="gap: var(--space-4); margin-bottom: var(--space-5);">
+                        <?php if (!empty($insights['shared_strengths'])): ?>
+                            <div class="card">
+                                <h3><?php echo $isEs ? 'Fortalezas Compartidas' : 'Shared Strengths'; ?></h3>
+                                <div style="display:flex; flex-direction:column; gap: var(--space-3);">
+                                    <?php foreach ($insights['shared_strengths'] as $st): ?>
+                                        <div>
+                                            <strong style="color: var(--success-text);"><?php echo Security::e((string)$st['title']); ?></strong>
+                                            <p class="body-sm text-secondary" style="margin: 4px 0 0;"><?php echo Security::e((string)$st['text']); ?></p>
+                                        </div>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
+                        <?php endif; ?>
+
+                        <?php if (!empty($insights['bridge_areas'])): ?>
+                            <div class="card">
+                                <h3><?php echo $isEs ? 'Puentes de Comprensión' : 'Bridges of Understanding'; ?></h3>
+                                <div style="display:flex; flex-direction:column; gap: var(--space-3);">
+                                    <?php foreach ($insights['bridge_areas'] as $br): ?>
+                                        <div>
+                                            <strong style="color: var(--brand-primary);"><?php echo Security::e((string)$br['title']); ?></strong>
+                                            <p class="body-sm text-secondary" style="margin: 4px 0 0;"><?php echo Security::e((string)$br['text']); ?></p>
+                                        </div>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+
+                    <div class="grid-2" style="gap: var(--space-4);">
+                        <div class="card">
+                            <h3><?php echo $isEs ? 'Estrategias de Comunicación' : 'Communication Strategies'; ?></h3>
+                            <ul class="sd-check-list" style="margin:0;">
+                                <?php foreach ($insights['strategies'] as $strat): ?>
+                                    <li><?php echo Security::e((string)$strat); ?></li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </div>
+                        <div class="card">
+                            <h3><?php echo $isEs ? 'Rituales Semanales Sugeridos' : 'Suggested Weekly Rituals'; ?></h3>
+                            <ul class="sd-check-list" style="margin:0;">
+                                <?php foreach ($insights['rituals'] as $rit): ?>
+                                    <li><?php echo Security::e((string)$rit); ?></li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </div>
+                    </div>
+                <?php endif; ?>
             <?php endif; ?>
         </div>
     </div>

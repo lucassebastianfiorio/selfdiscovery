@@ -29,22 +29,19 @@ final class EvaluationController
             Response::abort(404);
         }
 
-        // Age gate check for adult-only assessments (e.g., sexual-compatibility)
+        // Age gate check for adult-only assessments (e.g., sexual-compatibility) — requires explicit POST + CSRF
         if ((int)($test['requires_age_gate'] ?? 0) === 1) {
             $ageKey = 'age_confirmed_' . (int)$test['id'];
-            if ((string)$request->query('age_confirmed', '0') === '1') {
-                $_SESSION[$ageKey] = true;
-            }
             if (empty($_SESSION[$ageKey])) {
-                $qs = $_GET;
-                $qs['age_confirmed'] = '1';
-                $continueUrl = App::getInstance()->url('/tests/' . $test['slug'] . '/start', $lang) . '?' . http_build_query($qs);
                 Response::view('evaluation/age-gate', [
-                    'request'     => $request,
-                    'pageTitle'   => (string)$test['title'],
-                    'test'        => $test,
-                    'continueUrl' => $continueUrl,
-                    'user'        => AuthService::currentUser(),
+                    'request'       => $request,
+                    'pageTitle'     => (string)$test['title'],
+                    'test'          => $test,
+                    'confirmAction' => App::getInstance()->url('/tests/' . $test['slug'] . '/age-confirm', $lang),
+                    'mode'          => (string)$request->query('mode', $request->query('variant', '')),
+                    'invite'        => (string)$request->query('invite', ''),
+                    'newFlag'       => (string)$request->query('new', ''),
+                    'user'          => AuthService::currentUser(),
                 ]);
             }
         }
@@ -145,9 +142,47 @@ final class EvaluationController
         ]);
     }
 
+    public function confirmAge(Request $request): void
+    {
+        if (!Security::verifyCsrf((string)$request->input('_csrf', ''))) {
+            Response::abort(403);
+        }
+        $slug = (string)$request->param('slug', '');
+        $lang = $request->lang();
+        $test = Test::findPublishedBySlug($slug, $lang);
+        if ($test === null) {
+            Response::abort(404);
+        }
+        if ((string)$request->input('confirm_18', '') !== '1') {
+            Response::redirect(App::getInstance()->url('/tests', $lang));
+        }
+
+        $_SESSION['age_confirmed_' . (int)$test['id']] = true;
+
+        $qs = [];
+        $mode = trim((string)$request->input('mode', ''));
+        if ($mode !== '' && preg_match('/^[a-z0-9_-]{1,30}$/i', $mode)) {
+            $qs['mode'] = $mode;
+        }
+        $invite = trim((string)$request->input('invite', ''));
+        if ($invite !== '' && preg_match('/^[a-zA-Z0-9_-]{1,128}$/', $invite)) {
+            $qs['invite'] = $invite;
+        }
+        if ((string)$request->input('new', '') === '1') {
+            $qs['new'] = '1';
+        }
+
+        $target = App::getInstance()->url('/tests/' . $test['slug'] . '/start', $lang);
+        if (!empty($qs)) {
+            $target .= '?' . http_build_query($qs);
+        }
+        Response::redirect($target);
+    }
+
     public function saveAnswer(Request $request): void
     {
         if (!Security::verifyCsrf((string)$request->input('_csrf', ''))) {
+            error_log('[saveAnswer] 403 Invalid CSRF token');
             Response::json(['ok' => false, 'error' => 'Invalid CSRF token'], 403);
         }
         $user = AuthService::currentUser();
@@ -155,6 +190,7 @@ final class EvaluationController
         Security::releaseSessionLock();
 
         if (!Security::checkRateLimit('quiz_ans_' . $request->ipHash(), 180, 60)) {
+            error_log('[saveAnswer] 429 Rate limited');
             Response::json(['ok' => false, 'error' => 'Rate limited'], 429);
         }
 
@@ -165,8 +201,9 @@ final class EvaluationController
         $numericValue = $request->input('numeric_value') !== null && $request->input('numeric_value') !== '' ? (float)$request->input('numeric_value') : null;
         $nextIndex = (int)$request->input('next_index', 0);
 
-        $attempt = $this->findAuthorizedAttempt($uuid);
+        $attempt = $this->findAuthorizedAttempt($uuid, $user, $guestHash);
         if ($attempt === null) {
+            error_log('[saveAnswer] 404 Attempt not found: ' . $uuid);
             Response::json(['ok' => false, 'error' => 'Attempt not found'], 404);
         }
 
@@ -218,24 +255,37 @@ final class EvaluationController
     public function completeAttempt(Request $request): void
     {
         if (!Security::verifyCsrf((string)$request->input('_csrf', ''))) {
+            error_log('[completeAttempt] 403 Invalid CSRF token');
             Response::json(['ok' => false, 'error' => 'Invalid CSRF token'], 403);
         }
+        $user = AuthService::currentUser();
+        $guestHash = AnswerRepository::guestSessionHash();
+        Security::releaseSessionLock();
+
         if (!Security::checkRateLimit('quiz_complete_' . $request->ipHash(), 20, 600)) {
+            error_log('[completeAttempt] 429 Rate limited');
             Response::json(['ok' => false, 'error' => 'Rate limited'], 429);
         }
 
         $uuid = $request->string('attempt_uuid');
-        $attempt = $this->findAuthorizedAttempt($uuid);
+        $attempt = $this->findAuthorizedAttempt($uuid, $user, $guestHash);
         if ($attempt === null) {
+            error_log('[completeAttempt] 404 Attempt not found: ' . $uuid);
             Response::json(['ok' => false, 'error' => 'Attempt not found'], 404);
         }
 
         $ansCount = (int)Database::fetchValue('SELECT COUNT(*) FROM attempt_answers WHERE attempt_id = ?', [(int)$attempt['id']]);
         if ($ansCount < 1) {
+            error_log('[completeAttempt] 400 No answers recorded for attempt_id=' . $attempt['id']);
             Response::json(['ok' => false, 'error' => 'No answers recorded'], 400);
         }
 
-        $result = AnswerRepository::finalizeAttempt($attempt);
+        try {
+            $result = AnswerRepository::finalizeAttempt($attempt);
+        } catch (\Throwable $e) {
+            error_log(sprintf('[completeAttempt] finalizeAttempt failed (attempt=%d): %s in %s:%d', (int)$attempt['id'], $e->getMessage(), $e->getFile(), $e->getLine()));
+            Response::json(['ok' => false, 'error' => 'Calculation error'], 500);
+        }
         $modCode = (string)($attempt['modality_code'] ?? 'short');
 
         AnalyticsService::track($modCode === 'full' ? 'full_completed' : 'short_completed', [
@@ -367,7 +417,7 @@ final class EvaluationController
         ]);
     }
 
-    private function findAuthorizedAttempt(string $uuid): ?array
+    private function findAuthorizedAttempt(string $uuid, ?array $user = null, ?string $guestHash = null): ?array
     {
         if ($uuid === '') {
             return null;
@@ -376,8 +426,12 @@ final class EvaluationController
         if ($attempt === null) {
             return null;
         }
-        $user = AuthService::currentUser();
-        $guestHash = AnswerRepository::guestSessionHash();
+        if ($user === null && session_status() === PHP_SESSION_ACTIVE) {
+            $user = AuthService::currentUser();
+        }
+        if ($guestHash === null) {
+            $guestHash = AnswerRepository::guestSessionHash();
+        }
 
         if ($attempt['user_id'] !== null) {
             if ($user === null || ((int)$attempt['user_id'] !== (int)$user['id'] && $user['role'] !== 'admin')) {

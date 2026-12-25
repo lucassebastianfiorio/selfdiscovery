@@ -100,6 +100,15 @@ final class PortalController
             Response::redirect(App::getInstance()->url('/admin', $request->lang()));
         }
 
+        $currentPassword = (string)$request->input('current_password', '');
+        $storedHash = (string)Database::fetchValue('SELECT password_hash FROM users WHERE id = ? LIMIT 1', [(int)$user['id']]);
+        if ($currentPassword === '' || $storedHash === '' || !Security::verifyPassword($currentPassword, $storedHash)) {
+            Security::flash('error', $request->lang() === 'es'
+                ? 'Contraseña actual incorrecta. Por seguridad, ingresa tu contraseña para eliminar tu cuenta.'
+                : 'Incorrect current password. For security, please enter your password to delete your account.');
+            Response::redirect(App::getInstance()->url('/account', $request->lang()));
+        }
+
         PrivacyService::deleteAccount((int)$user['id'], $request->ipHash());
         AuthService::logout($request);
         Security::flash('success', $request->lang() === 'es' ? 'Tu cuenta y datos personales han sido eliminados.' : 'Your account and personal data have been deleted.');

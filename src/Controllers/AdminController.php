@@ -63,7 +63,7 @@ final class AdminController
         $category = trim((string)$request->query('category', ''));
         $status   = trim((string)$request->query('status', 'all'));
         $page     = max(1, (int)$request->query('page', 1));
-        $perPage  = $this->resolvePerPage($request, 15);
+        $perPage  = self::resolvePerPage($request, 'tests', 15);
         $offset   = ($page - 1) * $perPage;
 
         $where  = ['1=1'];
@@ -489,7 +489,7 @@ final class AdminController
         $type    = trim((string)$request->query('type', ''));
         $status  = trim((string)$request->query('status', 'all'));
         $page    = max(1, (int)$request->query('page', 1));
-        $perPage = $this->resolvePerPage($request, 15);
+        $perPage = self::resolvePerPage($request, 'products', 15);
         $offset  = ($page - 1) * $perPage;
 
         $where = ['1=1'];
@@ -696,7 +696,7 @@ final class AdminController
         $q       = trim((string)$request->query('q', ''));
         $status  = trim((string)$request->query('status', 'all'));
         $page    = max(1, (int)$request->query('page', 1));
-        $perPage = $this->resolvePerPage($request, 20);
+        $perPage = self::resolvePerPage($request, 'orders', 20);
         $offset  = ($page - 1) * $perPage;
 
         $where = ['1=1'];
@@ -760,7 +760,7 @@ final class AdminController
         $status  = trim((string)$request->query('status', 'all'));
         $type    = trim((string)$request->query('type', ''));
         $page    = max(1, (int)$request->query('page', 1));
-        $perPage = $this->resolvePerPage($request, 20);
+        $perPage = self::resolvePerPage($request, 'entitlements', 20);
         $offset  = ($page - 1) * $perPage;
 
         $where = ['1=1'];
@@ -1073,6 +1073,7 @@ final class AdminController
             Schema::seedLoveLanguageContent($pdo);
             \App\Core\CatalogSeeder::seedAll($pdo);
             \App\Core\CatalogContentSeeder::seedAll($pdo);
+            \App\Core\EnneagramSeeder::seed($pdo);
             Security::flash('success', $request->lang() === 'es' ? 'Esquema verificado y catálogo de tests sincronizado.' : 'Database schema verified and test catalog synced.');
         }
 
@@ -1083,10 +1084,60 @@ final class AdminController
         Response::redirect(App::getInstance()->url('/admin/settings?section=' . urlencode($section), $request->lang()));
     }
 
-    private function resolvePerPage(Request $request, int $default = 15): int
+    /**
+     * Resolves and persists admin table page size per section (session + 1-year HttpOnly cookie)
+     * so reloads and POST redirects keep the admin's chosen item count.
+     */
+    public static function resolvePerPage(Request $request, string $scope = 'default', int $default = 15): int
     {
-        $val = (int)$request->query('per_page', $default);
-        return in_array($val, [10, 15, 20, 25, 50, 100], true) ? $val : $default;
+        $allowed = [10, 15, 20, 25, 50, 100];
+        Security::startSession();
+
+        $map = is_array($_SESSION['_admin_per_page'] ?? null) ? $_SESSION['_admin_per_page'] : [];
+        if (empty($map) && !empty($_COOKIE['SDT_ADMIN_PP']) && is_string($_COOKIE['SDT_ADMIN_PP'])) {
+            $decoded = json_decode($_COOKIE['SDT_ADMIN_PP'], true);
+            if (is_array($decoded)) {
+                foreach ($decoded as $k => $v) {
+                    if (is_string($k) && in_array((int)$v, $allowed, true)) {
+                        $map[$k] = (int)$v;
+                    }
+                }
+                $_SESSION['_admin_per_page'] = $map;
+            }
+        }
+
+        $rawQuery = $request->query('per_page');
+        if ($rawQuery !== null && $rawQuery !== '') {
+            $val = (int)$rawQuery;
+            if (in_array($val, $allowed, true)) {
+                $map[$scope] = $val;
+                $_SESSION['_admin_per_page'] = $map;
+
+                if (!headers_sent()) {
+                    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+                        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+                    $cookiePath = App::getInstance()->basePath();
+                    if ($cookiePath === '') {
+                        $cookiePath = '/';
+                    }
+                    setcookie('SDT_ADMIN_PP', json_encode($map), [
+                        'expires'  => time() + 31536000,
+                        'path'     => $cookiePath,
+                        'domain'   => '',
+                        'secure'   => $isHttps,
+                        'httponly' => true,
+                        'samesite' => 'Lax',
+                    ]);
+                }
+                return $val;
+            }
+        }
+
+        if (isset($map[$scope]) && in_array((int)$map[$scope], $allowed, true)) {
+            return (int)$map[$scope];
+        }
+
+        return $default;
     }
 
     private function assertCsrf(Request $request): void
@@ -1136,13 +1187,29 @@ final class AdminController
         $dimensions = Database::fetchAll('SELECT * FROM test_dimensions WHERE test_version_id = ? ORDER BY sort_order ASC', [$vid]);
 
         $questionsByModality = [];
+        $optionsByQuestion = [];
         if ($tab === 'questions') {
+            $allQIds = [];
             foreach ($modalities as $m) {
-                $questionsByModality[(int)$m['id']] = Database::fetchAll(
+                $qs = Database::fetchAll(
                     'SELECT q.*, (SELECT COUNT(*) FROM test_options o WHERE o.question_id = q.id) AS option_count
                      FROM test_questions q WHERE q.variant_id = ? ORDER BY q.sort_order ASC, q.id ASC LIMIT 120',
                     [(int)$m['id']]
                 );
+                $questionsByModality[(int)$m['id']] = $qs;
+                foreach ($qs as $qRow) {
+                    $allQIds[] = (int)$qRow['id'];
+                }
+            }
+            if (!empty($allQIds) && $version && ($version['status'] ?? '') === 'draft') {
+                $ph = implode(',', array_fill(0, count($allQIds), '?'));
+                $optRows = Database::fetchAll(
+                    "SELECT * FROM test_options WHERE question_id IN ({$ph}) ORDER BY sort_order ASC, id ASC",
+                    $allQIds
+                );
+                foreach ($optRows as $or) {
+                    $optionsByQuestion[(int)$or['question_id']][] = $or;
+                }
             }
         }
 
@@ -1172,6 +1239,9 @@ final class AdminController
         $commercial = $tab === 'stats' ? AnalyticsService::commercialSummary($testId, $days, $currency) : null;
         $dropoff = $tab === 'stats' ? AnalyticsService::questionDropoff($testId, $days) : [];
         $validationErrors = $vid > 0 ? VersionManager::validateForPublish($vid) : [];
+        $interpRules = ($tab === 'results' && $vid > 0)
+            ? \App\Engine\InterpretationEngine::loadVersionRules($vid)
+            : ['bands' => [], 'combinations' => [], 'profiles' => [], 'actions' => []];
 
         Response::view('admin/test-sheet', [
             'request'             => $request,
@@ -1185,6 +1255,8 @@ final class AdminController
             'modalities'          => $modalities,
             'dimensions'          => $dimensions,
             'questionsByModality' => $questionsByModality,
+            'optionsByQuestion'   => $optionsByQuestion,
+            'interpRules'         => $interpRules,
             'products'            => $products,
             'priceHistory'        => $priceHistory,
             'commercial'          => $commercial,
@@ -1470,6 +1542,379 @@ final class AdminController
         }
 
         Response::redirect(App::getInstance()->url('/admin/tests/' . $testId . '?tab=questions&version_id=' . $versionId));
+    }
+
+    public function saveQuestion(Request $request): void
+    {
+        $admin = AuthService::requireAdmin($request);
+        PermissionService::requireCapability($admin, 'admin.questions.manage');
+        $this->assertCsrf($request);
+
+        $lang = $request->lang();
+        $testId = (int)$request->param('id', '0');
+        $versionId = (int)$request->input('version_id', 0);
+        $qId = (int)$request->input('question_id', 0);
+        $backUrl = App::getInstance()->url('/admin/tests/' . $testId . '?tab=questions&version_id=' . $versionId, $lang);
+
+        $ver = Database::fetchOne("SELECT id FROM test_versions WHERE id = ? AND test_id = ? AND status = 'draft'", [$versionId, $testId]);
+        if ($ver === null) {
+            Security::flash('error', $lang === 'es' ? 'Solo se pueden editar preguntas en una versión borrador.' : 'Questions can only be edited on a draft version.');
+            Response::redirect($backUrl);
+        }
+
+        $q = Database::fetchOne(
+            'SELECT q.id, q.variant_id, q.config_json
+             FROM test_questions q
+             INNER JOIN test_modalities m ON m.id = q.variant_id
+             WHERE q.id = ? AND m.test_version_id = ? LIMIT 1',
+            [$qId, $versionId]
+        );
+        if ($q === null) {
+            Response::abort(404);
+        }
+
+        $cfg = !empty($q['config_json']) ? (json_decode((string)$q['config_json'], true) ?: []) : [];
+        if ((string)$request->input('is_reverse', '0') === '1') {
+            $cfg['reverse'] = true;
+        } else {
+            unset($cfg['reverse']);
+        }
+        $cfgJson = !empty($cfg) ? json_encode($cfg, JSON_UNESCAPED_UNICODE) : null;
+
+        $optIds    = is_array($request->input('opt_id')) ? $request->input('opt_id') : [];
+        $optTextEs = is_array($request->input('opt_text_es')) ? $request->input('opt_text_es') : [];
+        $optTextEn = is_array($request->input('opt_text_en')) ? $request->input('opt_text_en') : [];
+        $optDims   = is_array($request->input('opt_dim')) ? $request->input('opt_dim') : [];
+        $optWeights = is_array($request->input('opt_weight')) ? $request->input('opt_weight') : [];
+
+        Database::transaction(function () use ($qId, $request, $cfgJson, $optIds, $optTextEs, $optTextEn, $optDims, $optWeights): void {
+            Database::query(
+                'UPDATE test_questions SET text_en = ?, text_es = ?, config_json = ? WHERE id = ?',
+                [$request->string('text_en'), $request->string('text_es'), $cfgJson, $qId]
+            );
+
+            foreach ($optIds as $idx => $rawOid) {
+                $oid = (int)$rawOid;
+                if ($oid <= 0) {
+                    continue;
+                }
+                $tEs = trim((string)($optTextEs[$idx] ?? ''));
+                $tEn = trim((string)($optTextEn[$idx] ?? ''));
+                $dim = strtoupper(trim((string)($optDims[$idx] ?? '')));
+                $w   = is_numeric($optWeights[$idx] ?? null) ? (float)$optWeights[$idx] : 1.00;
+                Database::query(
+                    'UPDATE test_options SET text_en = ?, text_es = ?, dimension_code = ?, weight = ? WHERE id = ? AND question_id = ?',
+                    [$tEn, $tEs, $dim !== '' ? $dim : null, $w, $oid, $qId]
+                );
+            }
+        });
+
+        QuestionEngine::invalidateVariantCache((int)$q['variant_id']);
+        AuditService::log((int)$admin['id'], 'question_updated', 'test_question', $qId, $request->ipHash(), ['version_id' => $versionId]);
+        Security::flash('success', $lang === 'es' ? 'Pregunta y opciones actualizadas en el borrador.' : 'Question and options updated in draft.');
+        Response::redirect($backUrl);
+    }
+
+    public function saveDimension(Request $request): void
+    {
+        $admin = AuthService::requireAdmin($request);
+        PermissionService::requireCapability($admin, 'admin.methodology.manage');
+        $this->assertCsrf($request);
+
+        $lang = $request->lang();
+        $testId = (int)$request->param('id', '0');
+        $versionId = (int)$request->input('version_id', 0);
+        $dimId = (int)$request->input('dimension_id', 0);
+        $backUrl = App::getInstance()->url('/admin/tests/' . $testId . '?tab=results&version_id=' . $versionId, $lang);
+
+        $ver = Database::fetchOne("SELECT id FROM test_versions WHERE id = ? AND test_id = ? AND status = 'draft'", [$versionId, $testId]);
+        if ($ver === null) {
+            Security::flash('error', $lang === 'es' ? 'Solo se pueden editar dimensiones en una versión borrador.' : 'Dimensions can only be edited on a draft version.');
+            Response::redirect($backUrl);
+        }
+
+        $dim = Database::fetchOne('SELECT id FROM test_dimensions WHERE id = ? AND test_version_id = ? LIMIT 1', [$dimId, $versionId]);
+        if ($dim === null) {
+            Response::abort(404);
+        }
+
+        $lines = static fn(string $raw): array => array_values(array_filter(array_map('trim', explode("\n", $raw)), static fn(string $s): bool => $s !== ''));
+        $color = trim($request->string('color_hex', '#6258E8'));
+        if (!preg_match('/^#[0-9a-fA-F]{6}$/', $color)) {
+            $color = '#6258E8';
+        }
+
+        $fullEs = [
+            'overview'        => $request->string('full_overview_es'),
+            'strengths'       => $lines((string)$request->input('full_strengths_es', '')),
+            'growth_areas'    => $lines((string)$request->input('full_growth_es', '')),
+            'recommendations' => $lines((string)$request->input('full_recs_es', '')),
+        ];
+        $fullEn = [
+            'overview'        => $request->string('full_overview_en'),
+            'strengths'       => $lines((string)$request->input('full_strengths_en', '')),
+            'growth_areas'    => $lines((string)$request->input('full_growth_en', '')),
+            'recommendations' => $lines((string)$request->input('full_recs_en', '')),
+        ];
+
+        Database::query(
+            'UPDATE test_dimensions
+             SET color_hex = ?, name_en = ?, name_es = ?, teaser_en = ?, teaser_es = ?, full_report_json_en = ?, full_report_json_es = ?
+             WHERE id = ?',
+            [
+                $color,
+                $request->string('name_en'),
+                $request->string('name_es'),
+                $request->string('teaser_en'),
+                $request->string('teaser_es'),
+                json_encode($fullEn, JSON_UNESCAPED_UNICODE),
+                json_encode($fullEs, JSON_UNESCAPED_UNICODE),
+                $dimId,
+            ]
+        );
+
+        AuditService::log((int)$admin['id'], 'dimension_updated', 'test_dimension', $dimId, $request->ipHash(), ['version_id' => $versionId]);
+        Security::flash('success', $lang === 'es' ? 'Dimensión e informe completo actualizados en el borrador.' : 'Dimension and full report updated in draft.');
+        Response::redirect($backUrl);
+    }
+
+    public function saveVersionScoring(Request $request): void
+    {
+        $admin = AuthService::requireAdmin($request);
+        PermissionService::requireCapability($admin, 'admin.methodology.manage');
+        $this->assertCsrf($request);
+
+        $lang = $request->lang();
+        $testId = (int)$request->param('id', '0');
+        $versionId = (int)$request->input('version_id', 0);
+        $backUrl = App::getInstance()->url('/admin/tests/' . $testId . '?tab=scoring&version_id=' . $versionId, $lang);
+
+        $ver = Database::fetchOne("SELECT id FROM test_versions WHERE id = ? AND test_id = ? AND status = 'draft'", [$versionId, $testId]);
+        if ($ver === null) {
+            Security::flash('error', $lang === 'es' ? 'Solo se puede modificar la metodología en una versión borrador.' : 'Scoring methodology can only be changed on a draft version.');
+            Response::redirect($backUrl);
+        }
+
+        $algo = $request->string('scoring_algorithm', 'dimension_percentage');
+        $available = (new ScoringEngine())->availableAlgorithms();
+        if (!in_array($algo, $available, true)) {
+            Security::flash('error', $lang === 'es' ? 'Algoritmo de puntuación inválido.' : 'Invalid scoring algorithm.');
+            Response::redirect($backUrl);
+        }
+
+        $rawCfg = trim((string)$request->input('scoring_config_json', '{}'));
+        if ($rawCfg === '') {
+            $rawCfg = '{}';
+        }
+        $decoded = json_decode($rawCfg, true);
+        if (!is_array($decoded)) {
+            Security::flash('error', $lang === 'es' ? 'El JSON de configuración no es válido.' : 'Scoring config JSON is invalid.');
+            Response::redirect($backUrl);
+        }
+
+        Database::query(
+            'UPDATE test_versions SET scoring_algorithm = ?, scoring_config_json = ? WHERE id = ?',
+            [$algo, json_encode($decoded, JSON_UNESCAPED_UNICODE), $versionId]
+        );
+
+        AuditService::log((int)$admin['id'], 'version_scoring_updated', 'test_version', $versionId, $request->ipHash(), ['algorithm' => $algo]);
+        Security::flash('success', $lang === 'es' ? 'Metodología de puntuación guardada en el borrador.' : 'Scoring methodology saved to draft.');
+        Response::redirect($backUrl);
+    }
+
+    public function saveDimensionBand(Request $request): void
+    {
+        $admin = AuthService::requireAdmin($request);
+        PermissionService::requireCapability($admin, 'admin.methodology.manage');
+        $this->assertCsrf($request);
+
+        $lang = $request->lang();
+        $testId = (int)$request->param('id', '0');
+        $versionId = (int)$request->input('version_id', 0);
+        $backUrl = App::getInstance()->url('/admin/tests/' . $testId . '?tab=results&version_id=' . $versionId, $lang);
+
+        if (!Database::fetchOne("SELECT id FROM test_versions WHERE id = ? AND test_id = ? AND status = 'draft'", [$versionId, $testId])) {
+            Security::flash('error', $lang === 'es' ? 'Solo se pueden agregar rangos en una versión borrador.' : 'Bands can only be added on a draft version.');
+            Response::redirect($backUrl);
+        }
+
+        $dimCode = strtoupper(trim($request->string('dimension_code')));
+        $minPct  = max(0, min(100, (int)$request->input('min_pct', 0)));
+        $maxPct  = max(0, min(100, (int)$request->input('max_pct', 100)));
+        $level   = in_array($request->string('level_code'), ['low', 'moderate', 'high'], true) ? $request->string('level_code') : 'moderate';
+        $titleEs = $request->string('title_es');
+        $titleEn = $request->string('title_en');
+
+        if ($minPct > $maxPct || $titleEs === '' || $titleEn === '') {
+            Security::flash('error', $lang === 'es' ? 'Rango inválido o faltan títulos ES/EN.' : 'Invalid range or missing ES/EN titles.');
+            Response::redirect($backUrl);
+        }
+        if (!Database::fetchValue('SELECT id FROM test_dimensions WHERE test_version_id = ? AND code = ? LIMIT 1', [$versionId, $dimCode])) {
+            Security::flash('error', $lang === 'es' ? 'Dimensión inexistente en esta versión.' : 'Dimension does not exist in this version.');
+            Response::redirect($backUrl);
+        }
+
+        // Prevent overlapping ranges on the same dimension
+        $overlap = Database::fetchValue(
+            'SELECT id FROM test_dimension_bands WHERE test_version_id = ? AND dimension_code = ? AND NOT (max_pct < ? OR min_pct > ?) LIMIT 1',
+            [$versionId, $dimCode, $minPct, $maxPct]
+        );
+        if ($overlap) {
+            Security::flash('error', $lang === 'es' ? 'El rango se superpone con otro rango existente para esta dimensión.' : 'Range overlaps with an existing band for this dimension.');
+            Response::redirect($backUrl);
+        }
+
+        $lines = static fn(string $raw): string => json_encode(array_values(array_filter(array_map('trim', explode("\n", $raw)))), JSON_UNESCAPED_UNICODE);
+        Database::query(
+            'INSERT INTO test_dimension_bands (test_version_id, dimension_code, min_pct, max_pct, level_code, title_es, title_en, summary_es, summary_en, strengths_json_es, strengths_json_en, frictions_json_es, frictions_json_en, recommendations_json_es, recommendations_json_en, sort_order)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 10)',
+            [
+                $versionId, $dimCode, $minPct, $maxPct, $level, $titleEs, $titleEn,
+                $request->string('summary_es'), $request->string('summary_en'),
+                $lines((string)$request->input('strengths_es', '')), $lines((string)$request->input('strengths_en', '')),
+                $lines((string)$request->input('frictions_es', '')), $lines((string)$request->input('frictions_en', '')),
+                $lines((string)$request->input('recs_es', '')), $lines((string)$request->input('recs_en', '')),
+            ]
+        );
+
+        AuditService::log((int)$admin['id'], 'dimension_band_created', 'test_version', $versionId, $request->ipHash(), ['dim' => $dimCode, 'min' => $minPct, 'max' => $maxPct]);
+        Security::flash('success', $lang === 'es' ? 'Rango interpretativo guardado.' : 'Dimension interpretation band saved.');
+        Response::redirect($backUrl);
+    }
+
+    public function saveCombinationRule(Request $request): void
+    {
+        $admin = AuthService::requireAdmin($request);
+        PermissionService::requireCapability($admin, 'admin.methodology.manage');
+        $this->assertCsrf($request);
+
+        $lang = $request->lang();
+        $testId = (int)$request->param('id', '0');
+        $versionId = (int)$request->input('version_id', 0);
+        $backUrl = App::getInstance()->url('/admin/tests/' . $testId . '?tab=results&version_id=' . $versionId, $lang);
+
+        if (!Database::fetchOne("SELECT id FROM test_versions WHERE id = ? AND test_id = ? AND status = 'draft'", [$versionId, $testId])) {
+            Security::flash('error', $lang === 'es' ? 'Solo se pueden agregar combinaciones en una versión borrador.' : 'Combinations can only be added on a draft version.');
+            Response::redirect($backUrl);
+        }
+
+        $dimA = strtoupper(trim($request->string('dim_a_code')));
+        $dimB = strtoupper(trim($request->string('dim_b_code')));
+        $minA = max(0, min(100, (int)$request->input('min_a', 0)));
+        $maxA = max(0, min(100, (int)$request->input('max_a', 100)));
+        $minB = max(0, min(100, (int)$request->input('min_b', 0)));
+        $maxB = max(0, min(100, (int)$request->input('max_b', 100)));
+        $titleEs = $request->string('title_es');
+        $titleEn = $request->string('title_en');
+
+        if ($dimA === '' || $dimB === '' || $dimA === $dimB || $minA > $maxA || $minB > $maxB || $titleEs === '' || $titleEn === '') {
+            Security::flash('error', $lang === 'es' ? 'Combinación inválida: selecciona dos dimensiones distintas, rangos válidos y títulos ES/EN.' : 'Invalid combination: pick two distinct dimensions, valid ranges, and ES/EN titles.');
+            Response::redirect($backUrl);
+        }
+
+        $validCount = (int)Database::fetchValue(
+            'SELECT COUNT(*) FROM test_dimensions WHERE test_version_id = ? AND code IN (?, ?)',
+            [$versionId, $dimA, $dimB]
+        );
+        if ($validCount < 2) {
+            Security::flash('error', $lang === 'es' ? 'Alguna de las dimensiones no existe en esta versión.' : 'One or both dimensions do not exist in this version.');
+            Response::redirect($backUrl);
+        }
+
+        $lines = static fn(string $raw): string => json_encode(array_values(array_filter(array_map('trim', explode("\n", $raw)))), JSON_UNESCAPED_UNICODE);
+        Database::query(
+            'INSERT INTO test_combination_rules (test_version_id, dim_a_code, min_a, max_a, dim_b_code, min_b, max_b, priority, title_es, title_en, interpretation_es, interpretation_en, strengths_json_es, strengths_json_en, frictions_json_es, frictions_json_en, recommendations_json_es, recommendations_json_en)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [
+                $versionId, $dimA, $minA, $maxA, $dimB, $minB, $maxB, (int)$request->input('priority', 10),
+                $titleEs, $titleEn, $request->string('interpretation_es'), $request->string('interpretation_en'),
+                $lines((string)$request->input('strengths_es', '')), $lines((string)$request->input('strengths_en', '')),
+                $lines((string)$request->input('frictions_es', '')), $lines((string)$request->input('frictions_en', '')),
+                $lines((string)$request->input('recs_es', '')), $lines((string)$request->input('recs_en', '')),
+            ]
+        );
+
+        AuditService::log((int)$admin['id'], 'combination_rule_created', 'test_version', $versionId, $request->ipHash(), ['a' => $dimA, 'b' => $dimB]);
+        Security::flash('success', $lang === 'es' ? 'Regla de combinación guardada.' : 'Combination rule saved.');
+        Response::redirect($backUrl);
+    }
+
+    public function saveActionItem(Request $request): void
+    {
+        $admin = AuthService::requireAdmin($request);
+        PermissionService::requireCapability($admin, 'admin.methodology.manage');
+        $this->assertCsrf($request);
+
+        $lang = $request->lang();
+        $testId = (int)$request->param('id', '0');
+        $versionId = (int)$request->input('version_id', 0);
+        $backUrl = App::getInstance()->url('/admin/tests/' . $testId . '?tab=results&version_id=' . $versionId, $lang);
+
+        if (!Database::fetchOne("SELECT id FROM test_versions WHERE id = ? AND test_id = ? AND status = 'draft'", [$versionId, $testId])) {
+            Security::flash('error', $lang === 'es' ? 'Solo se pueden agregar acciones en una versión borrador.' : 'Action items can only be added on a draft version.');
+            Response::redirect($backUrl);
+        }
+
+        $dimCode = strtoupper(trim($request->string('dimension_code')));
+        if ($dimCode !== '' && !Database::fetchValue('SELECT id FROM test_dimensions WHERE test_version_id = ? AND code = ? LIMIT 1', [$versionId, $dimCode])) {
+            Security::flash('error', $lang === 'es' ? 'Dimensión inexistente.' : 'Unknown dimension.');
+            Response::redirect($backUrl);
+        }
+        $lvl = in_array($request->string('trigger_level'), ['any', 'low', 'moderate', 'high'], true) ? $request->string('trigger_level') : 'any';
+        $goalEs = $request->string('goal_es');
+        $goalEn = $request->string('goal_en');
+        if ($goalEs === '' || $goalEn === '') {
+            Security::flash('error', $lang === 'es' ? 'Objetivo ES y EN son obligatorios.' : 'ES and EN goals are required.');
+            Response::redirect($backUrl);
+        }
+
+        Database::query(
+            'INSERT INTO test_action_items (test_version_id, dimension_code, trigger_level, priority, est_minutes, goal_es, goal_en, activity_es, activity_en, observe_es, observe_en, reflection_es, reflection_en)
+             VALUES (?, ?, ?, 10, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [
+                $versionId, $dimCode !== '' ? $dimCode : null, $lvl, max(1, (int)$request->input('est_minutes', 10)),
+                $goalEs, $goalEn, $request->string('activity_es'), $request->string('activity_en'),
+                $request->string('observe_es'), $request->string('observe_en'),
+                $request->string('reflection_es'), $request->string('reflection_en'),
+            ]
+        );
+
+        AuditService::log((int)$admin['id'], 'action_item_created', 'test_version', $versionId, $request->ipHash());
+        Security::flash('success', $lang === 'es' ? 'Actividad del plan de 7 días guardada.' : '7-day plan action item saved.');
+        Response::redirect($backUrl);
+    }
+
+    public function deleteInterpretationRule(Request $request): void
+    {
+        $admin = AuthService::requireAdmin($request);
+        PermissionService::requireCapability($admin, 'admin.methodology.manage');
+        $this->assertCsrf($request);
+
+        $lang = $request->lang();
+        $testId = (int)$request->param('id', '0');
+        $versionId = (int)$request->input('version_id', 0);
+        $ruleType = $request->string('rule_type');
+        $ruleId = (int)$request->input('rule_id', 0);
+        $backUrl = App::getInstance()->url('/admin/tests/' . $testId . '?tab=results&version_id=' . $versionId, $lang);
+
+        if (!Database::fetchOne("SELECT id FROM test_versions WHERE id = ? AND test_id = ? AND status = 'draft'", [$versionId, $testId])) {
+            Security::flash('error', $lang === 'es' ? 'Solo se pueden eliminar reglas en una versión borrador.' : 'Rules can only be deleted on a draft version.');
+            Response::redirect($backUrl);
+        }
+
+        $table = match ($ruleType) {
+            'band'        => 'test_dimension_bands',
+            'combination' => 'test_combination_rules',
+            'action'      => 'test_action_items',
+            default       => null,
+        };
+        if ($table !== null && $ruleId > 0) {
+            Database::query("DELETE FROM {$table} WHERE id = ? AND test_version_id = ?", [$ruleId, $versionId]);
+            AuditService::log((int)$admin['id'], 'interpretation_rule_deleted', $table, $ruleId, $request->ipHash(), ['version_id' => $versionId]);
+            Security::flash('success', $lang === 'es' ? 'Regla eliminada del borrador.' : 'Rule deleted from draft.');
+        }
+
+        Response::redirect($backUrl);
     }
 
     private function invalidateTestCaches(int $testId): void

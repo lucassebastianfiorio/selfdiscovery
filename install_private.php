@@ -8,10 +8,11 @@ declare(strict_types=1);
 
 $rootDir = __DIR__;
 $configFile = $rootDir . '/config/config.php';
+$selfFile = basename(__FILE__);
 
 if (is_file($configFile)) {
     http_response_code(403);
-    echo '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ya instalado</title></head><body style="font-family:system-ui,sans-serif;max-width:520px;margin:4rem auto;padding:1.5rem;text-align:center;"><h1>Sistema ya instalado</h1><p><code>config/config.php</code> ya existe. Por seguridad, elimina <code>install.php</code> del servidor.</p></body></html>';
+    echo '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ya instalado</title></head><body style="font-family:system-ui,sans-serif;max-width:520px;margin:4rem auto;padding:1.5rem;text-align:center;"><h1>Sistema ya instalado</h1><p><code>config/config.php</code> ya existe. Por seguridad, elimina <code>' . htmlspecialchars($selfFile, ENT_QUOTES, 'UTF-8') . '</code> del servidor.</p></body></html>';
     exit;
 }
 
@@ -20,6 +21,7 @@ $checks = [
     'PDO MySQL'        => extension_loaded('pdo_mysql'),
     'cURL'             => extension_loaded('curl'),
     'OpenSSL'          => extension_loaded('openssl'),
+    'Fileinfo'         => extension_loaded('fileinfo'),
     'mbstring'         => extension_loaded('mbstring'),
     'JSON'             => extension_loaded('json'),
     'config/ writable' => is_writable($rootDir . '/config'),
@@ -155,6 +157,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $allChecksOk) {
             }
             @chmod($configFile, 0600);
 
+            // Crear subdirectorios privados de almacenamiento
+            foreach (['storage/cache', 'storage/logs', 'storage/private/receipts'] as $sub) {
+                $dir = $rootDir . '/' . $sub;
+                if (!is_dir($dir)) {
+                    @mkdir($dir, 0750, true);
+                }
+            }
+            $privHt = $rootDir . '/storage/private/.htaccess';
+            if (!is_file($privHt)) {
+                @file_put_contents($privHt, "Require all denied\nDeny from all\n");
+            }
+
             $installed = true;
         } catch (Throwable $e) {
             $errors[] = 'Error durante la instalación: ' . $e->getMessage();
@@ -182,11 +196,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $allChecksOk) {
         .field { margin-bottom: 14px; }
         label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 5px; color: #334155; }
         input, select { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid #CBD5E1; font-size: 0.95rem; }
-        input:focus, select:focus { outline: none; border-color: #FD4439; }
+        input:focus, select:focus { outline: none; border-color: #6258E8; }
         .row { display: grid; grid-template-columns: 1fr; gap: 12px; }
         @media (min-width: 520px) { .row { grid-template-columns: 1fr 1fr; } }
-        .btn { width: 100%; padding: 14px; border: 0; border-radius: 999px; background: #FD4439; color: #FFF; font-size: 1rem; font-weight: 700; cursor: pointer; margin-top: 12px; }
-        .btn:hover { background: #D42218; }
+        .btn { width: 100%; padding: 14px; border: 0; border-radius: 999px; background: #6258E8; color: #FFF; font-size: 1rem; font-weight: 700; cursor: pointer; margin-top: 12px; }
+        .btn:hover { background: #5146D6; }
         .alert { padding: 12px 14px; border-radius: 12px; margin-bottom: 16px; font-size: 0.9rem; }
         .alert-err { background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; }
         .alert-ok { background: #ECFDF5; border: 1px solid #A7F3D0; color: #065F46; }
@@ -194,16 +208,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $allChecksOk) {
 </head>
 <body>
     <div class="card">
-        <h1>Instalación Inicial (Fase 1)</h1>
-        <p class="sub">Configura la base de datos MySQL y la cuenta administradora principal.</p>
+        <h1>Instalación Inicial — SelfDiscovery</h1>
+        <p class="sub">Configura la base de datos MySQL y la cuenta administradora principal. Al ingresar por primera vez se completará el catálogo de 34 evaluaciones automáticamente.</p>
 
         <?php if ($installed): ?>
             <div class="alert alert-ok">
                 <strong>¡Instalación completada con éxito!</strong><br>
-                Se creó <code>config/config.php</code>, las tablas de Fase 1 y el usuario administrador.
+                Se creó <code>config/config.php</code>, el esquema completo de base de datos y la cuenta administradora.
             </div>
             <div class="alert alert-err">
-                <strong>Acción de seguridad obligatoria:</strong> Elimina el archivo <code>install.php</code> de tu servidor ahora mismo.
+                <strong>Acción de seguridad obligatoria:</strong> Elimina el archivo <code><?php echo htmlspecialchars($selfFile, ENT_QUOTES, 'UTF-8'); ?></code> de tu servidor ahora mismo.
             </div>
             <a class="btn" style="display:block;text-align:center;text-decoration:none;" href="<?php echo htmlspecialchars($form['app_url'] . '/', ENT_QUOTES, 'UTF-8'); ?>">Ir a la Web Pública →</a>
         <?php else: ?>

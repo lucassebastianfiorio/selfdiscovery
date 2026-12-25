@@ -18,12 +18,15 @@ use App\Core\Cache;
 use App\Core\CatalogContentSeeder;
 use App\Core\CatalogSeeder;
 use App\Core\Database;
+use App\Core\EnneagramSeeder;
 use App\Core\I18n;
+use App\Core\InterpretationSeeder;
 use App\Core\Request;
 use App\Core\Router;
 use App\Core\Schema;
 use App\Core\Security;
 use App\Core\Settings;
+use App\Core\TestsMarkdownSeeder;
 
 $app = App::boot(dirname(__DIR__));
 
@@ -44,12 +47,22 @@ if (!$isStatelessRoute) {
 }
 
 // Auto-upgrade DB schema once when a new schema version is deployed (zero overhead afterwards via file cache)
-if (Settings::get('schema_version', '1.0.0') !== '5.2.1') {
+if (Settings::get('schema_version', '1.0.0') !== '5.5.1') {
     $pdo = Database::connection();
     Schema::migrate($pdo);
     Schema::seedLoveLanguageContent($pdo);
     CatalogSeeder::seedAll($pdo);
     CatalogContentSeeder::seedAll($pdo);
+    EnneagramSeeder::seed($pdo);
+    // Integrate all 32 bilingual Likert tests from tests.md (idempotent, preserves historical attempts/results)
+    TestsMarkdownSeeder::seedAll($pdo, $app->rootPath());
+    // Repair any existing test_dimensions rows where code leaked as name (FL, NO, GF, RF) across all versions
+    $pdo->exec("UPDATE test_dimensions SET name_es = 'Flexibilidad', name_en = 'Flexibility', short_label_es = 'Flexibilidad', short_label_en = 'Flexibility' WHERE code = 'FL' AND (name_es = 'FL' OR name_en = 'FL')");
+    $pdo->exec("UPDATE test_dimensions SET name_es = 'Nostalgia y rigidez', name_en = 'Rigidity & Nostalgia', short_label_es = 'Nostalgia y rigidez', short_label_en = 'Rigidity & Nostalgia' WHERE code = 'NO' AND (name_es = 'NO' OR name_en = 'NO')");
+    $pdo->exec("UPDATE test_dimensions SET name_es = 'Banderas verdes', name_en = 'Green Flags', short_label_es = 'Banderas verdes', short_label_en = 'Green Flags' WHERE code = 'GF' AND (name_es = 'GF' OR name_en = 'GF')");
+    $pdo->exec("UPDATE test_dimensions SET name_es = 'Banderas rojas', name_en = 'Red Flags', short_label_es = 'Banderas rojas', short_label_en = 'Red Flags' WHERE code = 'RF' AND (name_es = 'RF' OR name_en = 'RF')");
+    // Seed dynamic interpretation rules (bands, combinations, profiles, 7-day action items)
+    InterpretationSeeder::seedAll($pdo);
     // Clean any legacy "(SHORT)" / "(FULL)" labels from seeded FAQs
     $pdo->exec("UPDATE test_translations SET faq_json = REPLACE(REPLACE(faq_json, ' (SHORT)', ''), ' (FULL)', '') WHERE faq_json LIKE '%(SHORT)%' OR faq_json LIKE '%(FULL)%'");
     // Normalize any remaining Argentine voseo in seeded Spanish test titles/options to neutral Spanish
@@ -57,7 +70,7 @@ if (Settings::get('schema_version', '1.0.0') !== '5.2.1') {
     $pdo->exec("UPDATE test_options SET text_es = REPLACE(REPLACE(text_es, 'de vos\"', 'de ti\"'), '\"acá estoy\"', '\"aquí estoy\"') WHERE text_es LIKE '%de vos\"%' OR text_es LIKE '%\"acá estoy\"%'");
     // Ensure every active paid product has an ARS local price configured so all plans show USD + ARS
     $pdo->exec("UPDATE products SET local_currency = 'ARS', price_local = ROUND(price_usd * 1000, 2) WHERE price_local IS NULL AND price_usd > 0");
-    Settings::set('schema_version', '5.2.1');
+    Settings::set('schema_version', '5.5.1');
     Cache::deleteFile('published_tests_en');
     Cache::deleteFile('published_tests_es');
     Cache::deleteFile('sitemap_xml');
@@ -89,6 +102,7 @@ $router->post('/reset-password', [AuthController::class, 'resetPassword']);
 
 // --- Motor Universal de Evaluación ---
 $router->get('/tests/{slug}/start', [EvaluationController::class, 'start']);
+$router->post('/tests/{slug}/age-confirm', [EvaluationController::class, 'confirmAge']);
 $router->post('/api/v1/attempts/answer', [EvaluationController::class, 'saveAnswer']);
 $router->post('/api/v1/attempts/complete', [EvaluationController::class, 'completeAttempt']);
 $router->get('/results/{token}', [EvaluationController::class, 'showResult']);
@@ -133,6 +147,13 @@ $router->post('/admin/tests/{id}/modalities/create', [AdminController::class, 'c
 $router->post('/admin/tests/{id}/pricing/save', [AdminController::class, 'saveTestPricing']);
 $router->post('/admin/tests/{id}/seo/save', [AdminController::class, 'saveTestSeo']);
 $router->post('/admin/tests/{id}/questions/toggle', [AdminController::class, 'toggleQuestion']);
+$router->post('/admin/tests/{id}/questions/save', [AdminController::class, 'saveQuestion']);
+$router->post('/admin/tests/{id}/dimensions/save', [AdminController::class, 'saveDimension']);
+$router->post('/admin/tests/{id}/scoring/save', [AdminController::class, 'saveVersionScoring']);
+$router->post('/admin/tests/{id}/bands/save', [AdminController::class, 'saveDimensionBand']);
+$router->post('/admin/tests/{id}/combinations/save', [AdminController::class, 'saveCombinationRule']);
+$router->post('/admin/tests/{id}/actions/save', [AdminController::class, 'saveActionItem']);
+$router->post('/admin/tests/{id}/rules/delete', [AdminController::class, 'deleteInterpretationRule']);
 $router->get('/admin/versions/{id}', [AdminController::class, 'editVersion']);
 $router->post('/admin/versions/{id}/dimensions', [AdminController::class, 'addDimension']);
 $router->post('/admin/versions/{id}/questions', [AdminController::class, 'addQuestion']);

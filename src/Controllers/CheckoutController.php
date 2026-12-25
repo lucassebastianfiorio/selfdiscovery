@@ -26,6 +26,10 @@ final class CheckoutController
         $lang = $request->lang();
         $slug = (string)$request->query('product', '');
         $resultToken = trim((string)$request->query('result', ''));
+        $coupleLinkId = (int)$request->query('couple_link', '0');
+        if ($coupleLinkId <= 0) {
+            $coupleLinkId = null;
+        }
         $product = CatalogService::findBySlug($slug);
         if ($product === null) {
             Response::abort(404);
@@ -33,6 +37,27 @@ final class CheckoutController
 
         $user = AuthService::currentUser();
         $userId = $user !== null ? (int)$user['id'] : null;
+
+        // Validate couple_link ownership, active status, and mutual consent when purchasing a couple report
+        if ($coupleLinkId !== null) {
+            if ($userId === null) {
+                $nextUrl = '/checkout?product=' . urlencode($slug) . '&couple_link=' . $coupleLinkId;
+                Response::redirect(App::getInstance()->url('/login?next=' . urlencode($nextUrl), $lang));
+            }
+            $cl = Database::fetchOne(
+                "SELECT id, user_a_id, user_b_id, status, consent_a, consent_b
+                 FROM couple_links
+                 WHERE id = ? AND status = 'active' AND consent_a = 1 AND consent_b = 1
+                 LIMIT 1",
+                [$coupleLinkId]
+            );
+            if ($cl === null || ((int)$cl['user_a_id'] !== $userId && (int)$cl['user_b_id'] !== $userId)) {
+                Security::flash('error', $lang === 'es'
+                    ? 'El vínculo de pareja no es válido o no pertenece a tu cuenta.'
+                    : 'This couple link is invalid or does not belong to your account.');
+                Response::redirect(App::getInstance()->url('/account', $lang));
+            }
+        }
 
         // Validate result_token ownership (prevents accessing or buying against another user's attempt)
         if ($resultToken !== '') {
@@ -90,7 +115,9 @@ final class CheckoutController
         $mp = new MercadoPagoProGateway();
         $bt = new BankTransferGateway();
 
-        $checkoutNext = '/checkout?product=' . urlencode($slug) . ($resultToken !== '' ? '&result=' . urlencode($resultToken) : '');
+        $checkoutNext = '/checkout?product=' . urlencode($slug)
+            . ($resultToken !== '' ? '&result=' . urlencode($resultToken) : '')
+            . ($coupleLinkId !== null ? '&couple_link=' . $coupleLinkId : '');
 
         Response::view('checkout/checkout', [
             'request'             => $request,
@@ -99,6 +126,7 @@ final class CheckoutController
             'pricingUsd'          => $pricingUsd,
             'pricingLocal'        => $pricingLocal,
             'resultToken'         => $resultToken,
+            'coupleLinkId'        => $coupleLinkId,
             'checkoutNext'        => $checkoutNext,
             'stripeEnabled'       => $stripe->isConfigured(),
             'mpEnabled'           => $mp->isConfigured() && $pricingLocal !== null,
@@ -120,6 +148,8 @@ final class CheckoutController
         $slug = $request->string('product_slug');
         $gatewayCode = $request->string('gateway');
         $resultToken = $request->string('result_token');
+        $rawCoupleLinkId = (int)$request->input('couple_link_id', '0');
+        $contextCoupleLinkId = $rawCoupleLinkId > 0 ? $rawCoupleLinkId : null;
         $lang = $request->lang();
 
         if (!in_array($gatewayCode, ['stripe', 'mercadopago', 'bank_transfer'], true)) {
@@ -157,6 +187,22 @@ final class CheckoutController
             $contextResultId = (int)$resRow['id'];
         }
 
+        if ($contextCoupleLinkId !== null) {
+            $cl = Database::fetchOne(
+                "SELECT id, user_a_id, user_b_id, status, consent_a, consent_b
+                 FROM couple_links
+                 WHERE id = ? AND status = 'active' AND consent_a = 1 AND consent_b = 1
+                 LIMIT 1",
+                [$contextCoupleLinkId]
+            );
+            if ($cl === null || ((int)$cl['user_a_id'] !== (int)$user['id'] && (int)$cl['user_b_id'] !== (int)$user['id'])) {
+                Security::flash('error', $lang === 'es'
+                    ? 'El vínculo de pareja no es válido o no tiene consentimiento activo.'
+                    : 'The couple link is invalid or does not have active mutual consent.');
+                Response::redirect(App::getInstance()->url('/account', $lang));
+            }
+        }
+
         $btCurrency = strtoupper($request->string('bt_currency', ''));
         if ($gatewayCode === 'mercadopago') {
             $currency = (string)$product['local_currency'];
@@ -183,9 +229,10 @@ final class CheckoutController
              WHERE o.user_id = ? AND oi.product_id = ? AND o.gateway = ? AND o.status = 'pending'
                AND o.currency = ? AND o.total_amount = ?
                AND COALESCE(o.context_result_id, 0) = ?
+               AND COALESCE(o.context_couple_link_id, 0) = ?
                AND o.created_at >= ?
              ORDER BY o.id DESC LIMIT 1",
-            [(int)$user['id'], (int)$product['id'], $gatewayCode, $currency, $pricing['final_amount'], (int)($contextResultId ?? 0), $recentCutoff]
+            [(int)$user['id'], (int)$product['id'], $gatewayCode, $currency, $pricing['final_amount'], (int)($contextResultId ?? 0), (int)($contextCoupleLinkId ?? 0), $recentCutoff]
         );
 
         $order = $existingPending !== null
@@ -195,7 +242,7 @@ final class CheckoutController
                 'total_amount' => (float)$existingPending['total_amount'],
                 'currency'     => (string)$existingPending['currency'],
             ]
-            : OrderService::createOrder((int)$user['id'], $product, $pricing, $gatewayCode, $contextResultId);
+            : OrderService::createOrder((int)$user['id'], $product, $pricing, $gatewayCode, $contextResultId, $contextCoupleLinkId);
 
         unset($_SESSION['_pending_checkout']);
 
@@ -209,7 +256,9 @@ final class CheckoutController
         // If 100% covered by bundle credit (final_amount == 0), grant immediately
         if ($order['total_amount'] <= 0.0) {
             OrderService::markPaid((int)$order['id'], 'CREDIT_COVERED_' . $order['order_number']);
-            $target = $resultToken !== '' ? '/results/' . $resultToken : '/account';
+            $target = $contextCoupleLinkId !== null
+                ? '/couple/' . $contextCoupleLinkId
+                : ($resultToken !== '' ? '/results/' . $resultToken : '/account');
             Response::redirect(App::getInstance()->url($target, $lang));
         }
 
@@ -304,7 +353,13 @@ final class CheckoutController
             $resultToken = (string)Database::fetchValue('SELECT result_token FROM test_results WHERE id = ?', [(int)$order['context_result_id']]);
         }
 
-        // Once payment is confirmed, redirect straight to the unlocked Full report of the original attempt
+        // Once payment is confirmed, redirect straight to the unlocked couple report or Full report
+        if ($order['status'] === 'paid' && !empty($order['context_couple_link_id'])) {
+            Security::flash('success', $request->lang() === 'es'
+                ? '¡Pago confirmado! El informe conjunto de pareja está desbloqueado para ambos.'
+                : 'Payment confirmed! Your joint couple report is now unlocked for both partners.');
+            Response::redirect(App::getInstance()->url('/couple/' . (int)$order['context_couple_link_id'], $request->lang()));
+        }
         if ($order['status'] === 'paid' && $resultToken !== '') {
             Security::flash('success', $request->lang() === 'es'
                 ? '¡Pago confirmado! Tu informe completo permanente ya está desbloqueado.'
@@ -647,7 +702,7 @@ final class CheckoutController
         }
 
         $order = Database::fetchOne(
-            'SELECT id, status, context_result_id FROM orders WHERE order_number = ? AND user_id = ? LIMIT 1',
+            'SELECT id, status, context_result_id, context_couple_link_id FROM orders WHERE order_number = ? AND user_id = ? LIMIT 1',
             [$orderNumber, (int)$user['id']]
         );
         if ($order === null) {
@@ -662,10 +717,14 @@ final class CheckoutController
         $redirectUrl = null;
         if ($order['status'] === 'paid') {
             $lang = $request->lang();
-            $resultToken = !empty($order['context_result_id'])
-                ? (string)Database::fetchValue('SELECT result_token FROM test_results WHERE id = ?', [(int)$order['context_result_id']])
-                : '';
-            $redirectUrl = App::getInstance()->url($resultToken !== '' ? '/results/' . $resultToken : '/account', $lang);
+            if (!empty($order['context_couple_link_id'])) {
+                $redirectUrl = App::getInstance()->url('/couple/' . (int)$order['context_couple_link_id'], $lang);
+            } else {
+                $resultToken = !empty($order['context_result_id'])
+                    ? (string)Database::fetchValue('SELECT result_token FROM test_results WHERE id = ?', [(int)$order['context_result_id']])
+                    : '';
+                $redirectUrl = App::getInstance()->url($resultToken !== '' ? '/results/' . $resultToken : '/account', $lang);
+            }
         }
 
         Response::json([

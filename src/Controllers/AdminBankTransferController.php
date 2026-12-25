@@ -28,8 +28,7 @@ final class AdminBankTransferController
         }
         $q = trim((string)$request->query('q', ''));
         $page = max(1, (int)$request->query('page', 1));
-        $reqPer = (int)$request->query('per_page', 20);
-        $perPage = in_array($reqPer, [10, 15, 20, 25, 50, 100], true) ? $reqPer : 20;
+        $perPage = AdminController::resolvePerPage($request, 'bank_transfers', 20);
         $offset = ($page - 1) * $perPage;
 
         $where = ['1=1'];

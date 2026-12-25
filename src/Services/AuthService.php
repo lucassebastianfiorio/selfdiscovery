@@ -172,6 +172,25 @@ final class AuthService
             $params = session_get_cookie_params();
             setcookie(session_name(), '', time() - 42000, $params['path'], $params['domain'], $params['secure'], $params['httponly']);
         }
+        // Expire SDT_GUEST cookie as well so shared devices never leak guest session hashes across logins
+        if (!headers_sent()) {
+            $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+                || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+            $cookiePath = App::getInstance()->basePath();
+            if ($cookiePath === '') {
+                $cookiePath = '/';
+            }
+            setcookie('SDT_GUEST', '', [
+                'expires'  => time() - 42000,
+                'path'     => $cookiePath,
+                'domain'   => '',
+                'secure'   => $isHttps,
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ]);
+        }
+        unset($_COOKIE['SDT_GUEST']);
+        AnswerRepository::resetGuestCache();
         session_destroy();
     }
 

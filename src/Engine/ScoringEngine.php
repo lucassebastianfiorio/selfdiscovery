@@ -4,7 +4,9 @@ declare(strict_types=1);
 namespace App\Engine;
 
 use App\Engine\Strategies\ArchetypeRuleStrategy;
+use App\Engine\Strategies\BipolarAxisStrategy;
 use App\Engine\Strategies\DimensionPercentageStrategy;
+use App\Engine\Strategies\EnneagramStrategy;
 use App\Engine\Strategies\ScoringStrategyInterface;
 use App\Engine\Strategies\WeightedTraitStrategy;
 
@@ -18,6 +20,8 @@ final class ScoringEngine
         $this->register(new DimensionPercentageStrategy());
         $this->register(new WeightedTraitStrategy());
         $this->register(new ArchetypeRuleStrategy());
+        $this->register(new EnneagramStrategy());
+        $this->register(new BipolarAxisStrategy());
     }
 
     public function register(ScoringStrategyInterface $strategy): void

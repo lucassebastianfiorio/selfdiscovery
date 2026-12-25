@@ -172,5 +172,139 @@ final class PartnerService
         AuditService::log($actorUserId, 'couple_unlinked', 'couple_link', $coupleLinkId, $ipHash);
         return true;
     }
+
+    /**
+     * Generates structured, bilingual (neutral ES / EN) editorial interaction insights
+     * for an unlocked couple report based on both partners' dimension distributions.
+     */
+    public static function buildInsights(array $compat, string $nameA, string $nameB, string $lang): array
+    {
+        $isEs = $lang === 'es';
+        $alignment = (int)($compat['alignment_score'] ?? 0);
+        $comparison = is_array($compat['comparison'] ?? null) ? $compat['comparison'] : [];
+        $primaryA = (string)($compat['primary_a'] ?? '');
+        $primaryB = (string)($compat['primary_b'] ?? '');
+
+        $dimName = static function (string $code) use ($comparison, $isEs): string {
+            $row = $comparison[$code] ?? null;
+            if (!is_array($row)) {
+                return $code;
+            }
+            return (string)($isEs ? ($row['name_es'] ?? $code) : ($row['name_en'] ?? $code));
+        };
+
+        $primNameA = $dimName($primaryA);
+        $primNameB = $dimName($primaryB);
+
+        // 1. Editorial overview by alignment band
+        if ($alignment >= 75) {
+            $bandLabel = $isEs ? 'Alta sintonía natural' : 'High Natural Alignment';
+            $summary = $isEs
+                ? "{$nameA} ({$primNameA}) y {$nameB} ({$primNameB}) comparten una frecuencia muy similar en la forma de interpretar el vínculo. Esta cercanía facilita el entendimiento cotidiano; el principal reto será mantener la intencionalidad y evitar dar por sentado lo que el otro necesita."
+                : "{$nameA} ({$primNameA}) and {$nameB} ({$primNameB}) share a closely aligned rhythm in how you experience connection. Everyday understanding tends to flow naturally; the main opportunity is staying intentional rather than taking shared habits for granted.";
+        } elseif ($alignment >= 45) {
+            $bandLabel = $isEs ? 'Equilibrio complementario' : 'Balanced Complementarity';
+            $summary = $isEs
+                ? "{$nameA} ({$primNameA}) y {$nameB} ({$primNameB}) combinan puntos de encuentro claros con diferencias enriquecedoras. Entender cómo cada uno expresa cuidado permite traducir los gestos cotidianos sin malentendidos."
+                : "{$nameA} ({$primNameA}) and {$nameB} ({$primNameB}) blend clear common ground with enriching differences. Understanding how each partner expresses care helps translate everyday gestures without misreading intentions.";
+        } else {
+            $bandLabel = $isEs ? 'Estilos muy complementarios' : 'Highly Complementary Styles';
+            $summary = $isEs
+                ? "{$nameA} ({$primNameA}) y {$nameB} ({$primNameB}) expresan y reciben el vínculo desde prioridades muy distintas. La diferencia no indica incompatibilidad, sino una oportunidad para crear acuerdos explícitos y aprender el idioma emocional del otro."
+                : "{$nameA} ({$primNameA}) and {$nameB} ({$primNameB}) approach connection from distinctly different priorities. Contrast does not mean incompatibility—it invites explicit agreements and learning each other's emotional language.";
+        }
+
+        // 2. Analyze shared strengths (smallest gaps) and bridge areas (largest gaps)
+        $ranked = [];
+        foreach ($comparison as $code => $row) {
+            $a = (int)($row['a'] ?? 0);
+            $b = (int)($row['b'] ?? 0);
+            $ranked[] = [
+                'code' => (string)$code,
+                'name' => $dimName((string)$code),
+                'a'    => $a,
+                'b'    => $b,
+                'gap'  => abs($a - $b),
+                'avg'  => ($a + $b) / 2.0,
+            ];
+        }
+
+        $closest = $ranked;
+        usort($closest, static function (array $x, array $y): int {
+            $cmp = $x['gap'] <=> $y['gap'];
+            return $cmp !== 0 ? $cmp : ($y['avg'] <=> $x['avg']);
+        });
+
+        $sharedStrengths = [];
+        foreach (array_slice($closest, 0, 2) as $item) {
+            if ($item['gap'] <= 20) {
+                $sharedStrengths[] = [
+                    'title' => $item['name'],
+                    'text'  => $isEs
+                        ? "Ambos coinciden con una diferencia mínima ({$item['a']}% vs. {$item['b']}%). Es un terreno seguro para reforzar acuerdos y celebrar lo que ya fluye bien."
+                        : "You both align closely here ({$item['a']}% vs. {$item['b']}%). This is reliable common ground you can lean on when navigating busier seasons.",
+                ];
+            }
+        }
+
+        $widest = $ranked;
+        usort($widest, static fn(array $x, array $y): int => $y['gap'] <=> $x['gap']);
+
+        $bridgeAreas = [];
+        foreach (array_slice($widest, 0, 2) as $item) {
+            if ($item['gap'] >= 10) {
+                $higherName = $item['a'] >= $item['b'] ? $nameA : $nameB;
+                $lowerName  = $item['a'] >= $item['b'] ? $nameB : $nameA;
+                $bridgeAreas[] = [
+                    'title' => $item['name'],
+                    'text'  => $isEs
+                        ? "{$higherName} puntúa más alto en esta dimensión ({$item['a']}% / {$item['b']}%). Cuando {$lowerName} ofrece gestos pequeños pero constantes en esta área, el impacto emocional se multiplica."
+                        : "{$higherName} places higher weight on this dimension ({$item['a']}% / {$item['b']}%). Small, deliberate gestures from {$lowerName} in this area carry outsized positive impact.",
+                ];
+            }
+        }
+
+        // 3. Curated communication strategies & weekly rituals
+        $samePrimary = $primaryA !== '' && $primaryA === $primaryB;
+        $strategies = [];
+        if ($samePrimary) {
+            $strategies[] = $isEs
+                ? "Al compartir {$primNameA} como prioridad principal, hablen con claridad sobre los pequeños matices: incluso el mismo perfil puede expresarse de formas distintas."
+                : "Because you both prioritize {$primNameA}, discuss the subtle nuances—even the same primary profile can look different in day-to-day habits.";
+        } else {
+            $strategies[] = $isEs
+                ? "Traduce el cariño en el idioma del otro: {$nameA} recarga energía a través de {$primNameA}, mientras que {$nameB} lo hace especialmente mediante {$primNameB}."
+                : "Translate care into your partner's language: {$nameA} feels most supported through {$primNameA}, while {$nameB} responds most strongly to {$primNameB}.";
+        }
+
+        $strategies[] = $isEs
+            ? 'Eviten interpretar la ausencia de un gesto propio como falta de interés; pregunten con curiosidad cómo se ha sentido el otro esta semana.'
+            : 'Avoid reading the absence of your preferred gesture as lack of care; ask with curiosity how your partner has felt supported this week.';
+
+        $strategies[] = $isEs
+            ? 'Acuerden una señal simple y sin reproches para pedir apoyo cuando el estrés diario reduzca la energía disponible.'
+            : 'Agree on a simple, blame-free signal to ask for support when daily stress temporarily lowers your bandwidth.';
+
+        $rituals = [
+            $isEs
+                ? "Ritual para {$nameA}: planifica una acción concreta de {$primNameA} al menos dos veces esta semana sin esperar a que lo pida."
+                : "Ritual for {$nameA}: initiate one concrete {$primNameA} gesture at least twice this week without waiting to be asked.",
+            $isEs
+                ? "Ritual para {$nameB}: dedica un momento intencional enfocado en {$primNameB} y pregunta después qué detalle resonó más."
+                : "Ritual for {$nameB}: create one intentional moment centered on {$primNameB} and ask afterward what resonated most.",
+            $isEs
+                ? 'Chequeo semanal de 15 minutos sin pantallas: cada persona comparte una cosa que agradeció y un ajuste pequeño para la semana siguiente.'
+                : '15-minute screen-free weekly check-in: each partner shares one appreciation and one small request for the week ahead.',
+        ];
+
+        return [
+            'band_label'       => $bandLabel,
+            'summary'          => $summary,
+            'shared_strengths' => $sharedStrengths,
+            'bridge_areas'     => $bridgeAreas,
+            'strategies'       => $strategies,
+            'rituals'          => $rituals,
+        ];
+    }
 }
 

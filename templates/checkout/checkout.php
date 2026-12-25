@@ -61,6 +61,9 @@ $pDesc = $isEs ? (string)$product['description_es'] : (string)$product['descript
                     <input type="hidden" name="_csrf" value="<?php echo Security::e(Security::csrfToken()); ?>">
                     <input type="hidden" name="product_slug" value="<?php echo Security::e((string)$product['slug']); ?>">
                     <input type="hidden" name="result_token" value="<?php echo Security::e((string)$resultToken); ?>">
+                    <?php if (!empty($coupleLinkId)): ?>
+                        <input type="hidden" name="couple_link_id" value="<?php echo (int)$coupleLinkId; ?>">
+                    <?php endif; ?>
 
                     <div style="display:flex; flex-direction:column; gap: var(--space-3);">
                         <?php if ($stripeEnabled): ?>

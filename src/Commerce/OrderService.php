@@ -18,7 +18,8 @@ final class OrderService
         array $product,
         array $pricing,
         string $gateway,
-        ?int $contextResultId = null
+        ?int $contextResultId = null,
+        ?int $contextCoupleLinkId = null
     ): array {
         $orderNumber = 'ORD-' . gmdate('Ymd') . '-' . strtoupper(substr(Security::randomToken(4), 0, 6));
         $idempotencyKey = 'pay_' . Security::randomToken(16);
@@ -38,10 +39,10 @@ final class OrderService
             'items'          => $product['items'] ?? [],
         ];
 
-        $orderId = (int)Database::transaction(function () use ($orderNumber, $userId, $product, $pricing, $gateway, $contextResultId, $snapshot, $idempotencyKey, $now): int {
+        $orderId = (int)Database::transaction(function () use ($orderNumber, $userId, $product, $pricing, $gateway, $contextResultId, $contextCoupleLinkId, $snapshot, $idempotencyKey, $now): int {
             Database::query(
-                "INSERT INTO orders (order_number, user_id, currency, subtotal, owned_credit_deduction, discount_amount, total_amount, gateway, status, context_result_id, created_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)",
+                "INSERT INTO orders (order_number, user_id, currency, subtotal, owned_credit_deduction, discount_amount, total_amount, gateway, status, context_result_id, context_couple_link_id, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)",
                 [
                     $orderNumber,
                     $userId,
@@ -52,6 +53,7 @@ final class OrderService
                     $pricing['final_amount'],
                     $gateway,
                     $contextResultId,
+                    $contextCoupleLinkId,
                     $now,
                 ]
             );
@@ -140,13 +142,31 @@ final class OrderService
                 [$now, $now, (int)$order['user_id']]
             );
 
+            $contextCoupleLinkId = !empty($order['context_couple_link_id']) ? (int)$order['context_couple_link_id'] : null;
+
             foreach ($items as $item) {
                 $snapshot = json_decode((string)$item['product_snapshot_json'], true) ?: [];
                 $grantedBy = (($snapshot['product_type'] ?? '') === 'bundle' || ($snapshot['product_type'] ?? '') === 'all_access')
                     ? 'bundle'
                     : 'purchase';
                 if (!empty($item['product_id'])) {
-                    EntitlementService::grantFromProduct((int)$order['user_id'], (int)$item['product_id'], $orderId, $grantedBy);
+                    EntitlementService::grantFromProduct((int)$order['user_id'], (int)$item['product_id'], $orderId, $grantedBy, $contextCoupleLinkId);
+                }
+            }
+
+            // When a couple_report order is bound to a specific active couple link with mutual consent,
+            // grant the couple_report entitlement scoped to that couple_link_id to BOTH partners idempotently.
+            if ($contextCoupleLinkId !== null) {
+                $cl = Database::fetchOne(
+                    "SELECT id, user_a_id, user_b_id, status, consent_a, consent_b
+                     FROM couple_links
+                     WHERE id = ? AND status = 'active' AND consent_a = 1 AND consent_b = 1
+                     LIMIT 1",
+                    [$contextCoupleLinkId]
+                );
+                if ($cl !== null && ((int)$cl['user_a_id'] === (int)$order['user_id'] || (int)$cl['user_b_id'] === (int)$order['user_id'])) {
+                    EntitlementService::grant((int)$cl['user_a_id'], 'couple_report', $contextCoupleLinkId, $orderId, 'purchase');
+                    EntitlementService::grant((int)$cl['user_b_id'], 'couple_report', $contextCoupleLinkId, $orderId, 'purchase');
                 }
             }
             return true;

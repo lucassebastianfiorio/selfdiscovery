@@ -48,31 +48,156 @@ final class VersionManager
             }
         }
 
-        // 3. At least 1 active modality with enabled questions and valid options
-        $variants = Database::fetchAll('SELECT id, slug, modality_code, access_policy FROM test_modalities WHERE test_version_id = ? AND is_active = 1', [$versionId]);
+        // 3. At least 1 active modality with enabled questions, valid options, dimension coverage & strategy compatibility
+        $variants = Database::fetchAll('SELECT id, slug, modality_code, access_policy, scoring_algorithm, scoring_config_json FROM test_modalities WHERE test_version_id = ? AND is_active = 1', [$versionId]);
         if (empty($variants)) {
             $errors[] = 'At least 1 active modality is required.';
         }
 
+        $versionAlgo = (string)($version['scoring_algorithm'] ?? 'dimension_percentage');
+        $versionCfg  = !empty($version['scoring_config_json']) ? (json_decode((string)$version['scoring_config_json'], true) ?: []) : [];
+
         foreach ($variants as $v) {
-            $questions = Database::fetchAll('SELECT id, external_id, question_type FROM test_questions WHERE variant_id = ? AND is_enabled = 1', [(int)$v['id']]);
+            $algo = !empty($v['scoring_algorithm']) ? (string)$v['scoring_algorithm'] : $versionAlgo;
+            $cfg  = !empty($v['scoring_config_json']) ? (json_decode((string)$v['scoring_config_json'], true) ?: []) : $versionCfg;
+
+            $questions = Database::fetchAll('SELECT id, external_id, question_type, config_json FROM test_questions WHERE variant_id = ? AND is_enabled = 1', [(int)$v['id']]);
             if (empty($questions)) {
-                $errors[] = "Active variant '{$v['slug']}' has no questions.";
+                $errors[] = "Active modality '{$v['slug']}' has no enabled questions.";
                 continue;
             }
+
+            $coveredDims = [];
+            $distinctWeights = [];
+            $hasScaleQ = false;
+            $syntheticAnswers = [];
+
             foreach ($questions as $q) {
-                if (in_array($q['question_type'], ['single_choice', 'multiple_choice', 'weighted'], true)) {
-                    $opts = Database::fetchAll('SELECT dimension_code, text_en, text_es FROM test_options WHERE question_id = ?', [(int)$q['id']]);
+                if ($q['question_type'] === 'scale') {
+                    $hasScaleQ = true;
+                    $qCfg = !empty($q['config_json']) ? (json_decode((string)$q['config_json'], true) ?: []) : [];
+                    if (!empty($qCfg['dimension_code']) && isset($validCodes[(string)$qCfg['dimension_code']])) {
+                        $coveredDims[(string)$qCfg['dimension_code']] = true;
+                        $syntheticAnswers[] = [
+                            'dimension_code'       => (string)$qCfg['dimension_code'],
+                            'numeric_value'        => (float)($qCfg['max'] ?? 5),
+                            'weight'               => null,
+                            'weights_json'         => null,
+                            'question_config_json' => $q['config_json'],
+                        ];
+                    }
+                    continue;
+                }
+
+                if (in_array($q['question_type'], ['single_choice', 'multiple_choice', 'weighted', 'binary'], true)) {
+                    $opts = Database::fetchAll('SELECT dimension_code, weight, weights_json, text_en, text_es FROM test_options WHERE question_id = ?', [(int)$q['id']]);
                     if (count($opts) < 2) {
-                        $errors[] = "Variant '{$v['slug']}' Question #{$q['external_id']} needs at least 2 options.";
+                        $errors[] = "Modality '{$v['slug']}' Question #{$q['external_id']} needs at least 2 options.";
                         break;
                     }
+                    $pickedForDryRun = false;
                     foreach ($opts as $opt) {
-                        if (!empty($opt['dimension_code']) && !isset($validCodes[(string)$opt['dimension_code']])) {
-                            $errors[] = "Variant '{$v['slug']}' Question #{$q['external_id']} references unknown dimension '{$opt['dimension_code']}'.";
-                            break 2;
+                        if (!empty($opt['dimension_code'])) {
+                            if (!isset($validCodes[(string)$opt['dimension_code']])) {
+                                $errors[] = "Modality '{$v['slug']}' Question #{$q['external_id']} references unknown dimension '{$opt['dimension_code']}'.";
+                                break 2;
+                            }
+                            $coveredDims[(string)$opt['dimension_code']] = true;
+                        }
+                        if (!empty($opt['weights_json'])) {
+                            $wj = json_decode((string)$opt['weights_json'], true);
+                            if (is_array($wj)) {
+                                foreach ($wj as $wk => $wv) {
+                                    if (isset($validCodes[(string)$wk])) {
+                                        $coveredDims[(string)$wk] = true;
+                                        $distinctWeights[(string)$wv] = true;
+                                    }
+                                }
+                            }
+                        } else {
+                            $distinctWeights[(string)(float)($opt['weight'] ?? 1.0)] = true;
+                        }
+                        if (!$pickedForDryRun && (!empty($opt['dimension_code']) || !empty($opt['weights_json']))) {
+                            $syntheticAnswers[] = [
+                                'dimension_code'       => $opt['dimension_code'],
+                                'numeric_value'        => null,
+                                'weight'               => (float)($opt['weight'] ?? 1.0),
+                                'weights_json'         => $opt['weights_json'],
+                                'question_config_json' => $q['config_json'],
+                            ];
+                            $pickedForDryRun = true;
                         }
                     }
+                }
+            }
+
+            // Ensure every configured dimension is actually covered (allowing derived result codes in archetype_rule / bipolar_axis)
+            $derivedCodes = [];
+            if ($algo === 'archetype_rule' && is_array($cfg['rules'] ?? null)) {
+                foreach ($cfg['rules'] as $rule) {
+                    if (!empty($rule['result_code'])) {
+                        $derivedCodes[(string)$rule['result_code']] = true;
+                    }
+                }
+            } elseif ($algo === 'bipolar_axis') {
+                $axesCfg = is_array($cfg['axes'] ?? null) ? $cfg['axes'] : [
+                    ['left' => 'E', 'right' => 'I'],
+                    ['left' => 'S', 'right' => 'N'],
+                    ['left' => 'T', 'right' => 'F'],
+                    ['left' => 'J', 'right' => 'P'],
+                ];
+                foreach ($axesCfg as $ax) {
+                    $l = strtoupper((string)($ax['left'] ?? ''));
+                    $r = strtoupper((string)($ax['right'] ?? ''));
+                    if ($l !== '' && $r !== '') {
+                        if (isset($coveredDims[$l . $r]) || isset($coveredDims[$l]) || isset($coveredDims[$r])) {
+                            $derivedCodes[$l] = true;
+                            $derivedCodes[$r] = true;
+                            $derivedCodes[$l . $r] = true;
+                        }
+                    }
+                }
+                foreach (array_keys($validCodes) as $vc) {
+                    if (strlen($vc) === count($axesCfg)) {
+                        $derivedCodes[$vc] = true;
+                    }
+                }
+            }
+
+            foreach (array_keys($validCodes) as $dc) {
+                if (!isset($coveredDims[$dc]) && !isset($derivedCodes[$dc])) {
+                    $errors[] = "Modality '{$v['slug']}' has no enabled question mapping to dimension '{$dc}'.";
+                    break;
+                }
+            }
+
+            // Prevent publishing broken weighted_trait / enneagram tests where all single_choice weights are flat 1.00
+            if (in_array($algo, ['weighted_trait', 'enneagram'], true) && !$hasScaleQ && count($distinctWeights) < 2) {
+                $errors[] = "Modality '{$v['slug']}' uses '{$algo}' but options have no Likert/variable weights (all weights identical).";
+            }
+
+            // Validate archetype_rule has valid rules referencing existing dimensions
+            if ($algo === 'archetype_rule') {
+                $rules = is_array($cfg['rules'] ?? null) ? $cfg['rules'] : [];
+                if (empty($rules)) {
+                    $errors[] = "Modality '{$v['slug']}' uses 'archetype_rule' but scoring_config_json has no 'rules' defined.";
+                } else {
+                    foreach ($rules as $rIdx => $rule) {
+                        $tCode = (string)($rule['result_code'] ?? '');
+                        if ($tCode === '' || !isset($validCodes[$tCode])) {
+                            $errors[] = "Modality '{$v['slug']}' rule #{$rIdx} references unknown result_code '{$tCode}'.";
+                            break;
+                        }
+                    }
+                }
+            }
+
+            // Dry-run smoke check: confirm ScoringEngine produces a valid primary_code
+            if (empty($errors) && !empty($syntheticAnswers)) {
+                $engine = new ScoringEngine();
+                $dry = $engine->evaluate($algo, $syntheticAnswers, $dims, $cfg);
+                if (empty($dry['primary_code'])) {
+                    $errors[] = "Modality '{$v['slug']}' failed scoring dry-run (empty primary_code).";
                 }
             }
         }
@@ -158,6 +283,32 @@ final class VersionManager
                 [$newVersionId, $sourceVersionId]
             );
 
+            // Clone versioned dynamic interpretation rules (bands, combinations, profiles, action items)
+            Database::query(
+                'INSERT INTO test_dimension_bands (test_version_id, dimension_code, min_pct, max_pct, level_code, title_es, title_en, summary_es, summary_en, daily_examples_json_es, daily_examples_json_en, strengths_json_es, strengths_json_en, frictions_json_es, frictions_json_en, recommendations_json_es, recommendations_json_en, sort_order)
+                 SELECT ?, dimension_code, min_pct, max_pct, level_code, title_es, title_en, summary_es, summary_en, daily_examples_json_es, daily_examples_json_en, strengths_json_es, strengths_json_en, frictions_json_es, frictions_json_en, recommendations_json_es, recommendations_json_en, sort_order
+                 FROM test_dimension_bands WHERE test_version_id = ?',
+                [$newVersionId, $sourceVersionId]
+            );
+            Database::query(
+                'INSERT INTO test_combination_rules (test_version_id, dim_a_code, min_a, max_a, dim_b_code, min_b, max_b, priority, title_es, title_en, interpretation_es, interpretation_en, strengths_json_es, strengths_json_en, frictions_json_es, frictions_json_en, recommendations_json_es, recommendations_json_en)
+                 SELECT ?, dim_a_code, min_a, max_a, dim_b_code, min_b, max_b, priority, title_es, title_en, interpretation_es, interpretation_en, strengths_json_es, strengths_json_en, frictions_json_es, frictions_json_en, recommendations_json_es, recommendations_json_en
+                 FROM test_combination_rules WHERE test_version_id = ?',
+                [$newVersionId, $sourceVersionId]
+            );
+            Database::query(
+                'INSERT INTO test_profile_archetypes (test_version_id, slug, priority, conditions_json, name_es, name_en, description_es, description_en, traits_json_es, traits_json_en, needs_json_es, needs_json_en, friction_triggers_json_es, friction_triggers_json_en)
+                 SELECT ?, slug, priority, conditions_json, name_es, name_en, description_es, description_en, traits_json_es, traits_json_en, needs_json_es, needs_json_en, friction_triggers_json_es, friction_triggers_json_en
+                 FROM test_profile_archetypes WHERE test_version_id = ?',
+                [$newVersionId, $sourceVersionId]
+            );
+            Database::query(
+                'INSERT INTO test_action_items (test_version_id, dimension_code, trigger_level, day_number, priority, est_minutes, goal_es, goal_en, activity_es, activity_en, explanation_es, explanation_en, observe_es, observe_en, reflection_es, reflection_en)
+                 SELECT ?, dimension_code, trigger_level, day_number, priority, est_minutes, goal_es, goal_en, activity_es, activity_en, explanation_es, explanation_en, observe_es, observe_en, reflection_es, reflection_en
+                 FROM test_action_items WHERE test_version_id = ?',
+                [$newVersionId, $sourceVersionId]
+            );
+
             // Clone modalities, questions, options
             $variants = Database::fetchAll('SELECT * FROM test_modalities WHERE test_version_id = ?', [$sourceVersionId]);
             foreach ($variants as $v) {
@@ -193,21 +344,71 @@ final class VersionManager
                 );
                 $newVarId = Database::lastInsertId();
 
-                $questions = Database::fetchAll('SELECT * FROM test_questions WHERE variant_id = ?', [(int)$v['id']]);
+                $questions = Database::fetchAll('SELECT * FROM test_questions WHERE variant_id = ? ORDER BY sort_order ASC, id ASC', [(int)$v['id']]);
+                $qIdMap = [];
+                $optIdMap = [];
+                $clonedConds = [];
+
                 foreach ($questions as $q) {
+                    $oldQId = (int)$q['id'];
                     Database::query(
-                        'INSERT INTO test_questions (variant_id, external_id, question_type, is_required, text_en, text_es, config_json, condition_json, sort_order)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                        [$newVarId, $q['external_id'], $q['question_type'], $q['is_required'], $q['text_en'], $q['text_es'], $q['config_json'], $q['condition_json'], $q['sort_order']]
+                        'INSERT INTO test_questions (variant_id, external_id, question_type, is_required, is_enabled, text_en, text_es, config_json, condition_json, sort_order)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                        [
+                            $newVarId,
+                            $q['external_id'],
+                            $q['question_type'],
+                            $q['is_required'],
+                            isset($q['is_enabled']) ? (int)$q['is_enabled'] : 1,
+                            $q['text_en'],
+                            $q['text_es'],
+                            $q['config_json'],
+                            $q['condition_json'],
+                            $q['sort_order'],
+                        ]
                     );
                     $newQId = Database::lastInsertId();
+                    $qIdMap[$oldQId] = $newQId;
+                    if (!empty($q['condition_json'])) {
+                        $clonedConds[$newQId] = (string)$q['condition_json'];
+                    }
 
-                    Database::query(
-                        'INSERT INTO test_options (question_id, option_label, text_en, text_es, dimension_code, weight, weights_json, sort_order)
-                         SELECT ?, option_label, text_en, text_es, dimension_code, weight, weights_json, sort_order
-                         FROM test_options WHERE question_id = ?',
-                        [$newQId, (int)$q['id']]
-                    );
+                    $origOpts = Database::fetchAll('SELECT * FROM test_options WHERE question_id = ? ORDER BY sort_order ASC, id ASC', [$oldQId]);
+                    foreach ($origOpts as $oo) {
+                        Database::query(
+                            'INSERT INTO test_options (question_id, option_label, text_en, text_es, dimension_code, weight, weights_json, sort_order)
+                             VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                            [$newQId, $oo['option_label'], $oo['text_en'], $oo['text_es'], $oo['dimension_code'], $oo['weight'], $oo['weights_json'], $oo['sort_order']]
+                        );
+                        $optIdMap[(int)$oo['id']] = Database::lastInsertId();
+                    }
+                }
+
+                // Rewrite condition_json references (show_if.question_id and option equals) to cloned IDs
+                foreach ($clonedConds as $newQId => $rawCond) {
+                    $cond = json_decode($rawCond, true);
+                    if (!is_array($cond) || empty($cond['show_if']) || !is_array($cond['show_if'])) {
+                        continue;
+                    }
+                    $changed = false;
+                    $refQ = (int)($cond['show_if']['question_id'] ?? 0);
+                    if ($refQ > 0 && isset($qIdMap[$refQ])) {
+                        $cond['show_if']['question_id'] = $qIdMap[$refQ];
+                        $changed = true;
+                    }
+                    if (isset($cond['show_if']['equals']) && is_numeric($cond['show_if']['equals'])) {
+                        $refOpt = (int)$cond['show_if']['equals'];
+                        if (isset($optIdMap[$refOpt])) {
+                            $cond['show_if']['equals'] = $optIdMap[$refOpt];
+                            $changed = true;
+                        }
+                    }
+                    if ($changed) {
+                        Database::query(
+                            'UPDATE test_questions SET condition_json = ? WHERE id = ?',
+                            [json_encode($cond, JSON_UNESCAPED_UNICODE), $newQId]
+                        );
+                    }
                 }
             }
 

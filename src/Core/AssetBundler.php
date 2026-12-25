@@ -35,6 +35,56 @@ final class AssetBundler
         return self::buildCssBundle(self::ADMIN_CSS, 'admin.bundle.min.css');
     }
 
+    /**
+     * Serves a conservatively minified .min.js file, rebuilding only when the source file changes.
+     */
+    public static function jsUrl(string $filename): string
+    {
+        $safe = basename($filename);
+        if (!str_ends_with($safe, '.js') || str_ends_with($safe, '.min.js')) {
+            return App::getInstance()->asset('js/' . $safe);
+        }
+
+        $app = App::getInstance();
+        $jsDir = $app->rootPath('public/assets/js');
+        $srcFile = $jsDir . '/' . $safe;
+        if (!is_file($srcFile)) {
+            return $app->asset('js/' . $safe);
+        }
+
+        $minName = substr($safe, 0, -3) . '.min.js';
+        $minFile = $jsDir . '/' . $minName;
+
+        $srcMtime = (int)filemtime($srcFile);
+        $minMtime = is_file($minFile) ? (int)filemtime($minFile) : 0;
+
+        if ($minMtime < $srcMtime || $minMtime === 0) {
+            $raw = (string)file_get_contents($srcFile);
+            $minified = self::minifyJsSafe($raw);
+            if (@file_put_contents($minFile, $minified, LOCK_EX) === false) {
+                return $app->asset('js/' . $safe);
+            }
+        }
+
+        return $app->asset('js/' . $minName);
+    }
+
+    private static function minifyJsSafe(string $js): string
+    {
+        // Strip block comments safely and trim per-line indentation/blank lines without touching strings/URLs
+        $js = preg_replace('!/\*.*?\*/!s', '', $js) ?? $js;
+        $lines = preg_split('/\R/', $js) ?: [];
+        $out = [];
+        foreach ($lines as $line) {
+            $trimmed = trim($line);
+            if ($trimmed === '' || str_starts_with($trimmed, '//')) {
+                continue;
+            }
+            $out[] = $trimmed;
+        }
+        return implode("\n", $out);
+    }
+
     private static function buildCssBundle(array $files, string $targetName): string
     {
         $app = App::getInstance();

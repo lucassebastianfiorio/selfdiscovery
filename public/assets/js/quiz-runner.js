@@ -11,6 +11,7 @@
     const interstitialShown = {};
     let currentIndex = Math.min(Math.max(0, cfg.initialIndex || 0), Math.max(0, questions.length - 1));
     let busy = false;
+    let finalizing = false;
 
     function shouldShow(q) {
         if (!q.condition || !q.condition.show_if) return true;
@@ -137,7 +138,7 @@
             <div id="eval-err" class="alert alert-error" style="display:none;margin-top:14px;"></div>
             <div class="eval-nav">
                 <button type="button" class="btn btn-outline btn-sm" id="quiz-prev" ${currentIndex === 0 ? 'disabled' : ''}>${escapeHtml(cfg.labels.prev)}</button>
-                ${(q.type === 'multiple_choice' || isLast) ? `<button type="button" class="btn btn-primary btn-sm" id="quiz-next">${escapeHtml(isLast ? cfg.labels.finish : cfg.labels.next)}</button>` : ''}
+                ${q.type === 'multiple_choice' ? `<button type="button" class="btn btn-primary btn-sm" id="quiz-next">${escapeHtml(isLast ? cfg.labels.finish : cfg.labels.next)}</button>` : ''}
             </div>
         `;
 
@@ -233,21 +234,39 @@
     }
 
     async function finalize() {
+        if (finalizing) return;
+        finalizing = true;
         root.innerHTML = `<div class="text-center" style="padding:36px 0;"><div class="spinner"></div><h2>${escapeHtml(cfg.labels.calculating)}</h2></div>`;
+        let detail = '';
         try {
             const data = await postJson(cfg.endpoints.complete, {
                 _csrf: cfg.csrf,
                 attempt_uuid: cfg.attemptUuid,
                 invite_token: cfg.inviteToken
             });
-            if (data.ok && data.redirect_url) {
+            if (data && data.ok && data.redirect_url) {
                 window.location.href = data.redirect_url;
                 return;
             }
+            detail = (data && data.error) ? String(data.error) : '';
         } catch (e) {
             console.error('Complete failed', e);
+            detail = e && e.message ? String(e.message) : '';
         }
-        root.innerHTML = '<div class="alert alert-error">Error calculating results. Please reload.</div>';
+        finalizing = false;
+        const msg = cfg.lang === 'es'
+            ? 'No se pudo calcular el resultado' + (detail ? ' (' + detail + ')' : '') + '.'
+            : 'Error calculating results' + (detail ? ' (' + detail + ')' : '') + '.';
+        root.innerHTML = `
+            <div class="alert alert-error" style="margin-bottom:14px;">${escapeHtml(msg)}</div>
+            <div class="text-center">
+                <button type="button" class="btn btn-primary btn-sm" id="quiz-retry-complete">${escapeHtml(cfg.lang === 'es' ? 'Reintentar' : 'Retry')}</button>
+            </div>
+        `;
+        const retryBtn = document.getElementById('quiz-retry-complete');
+        if (retryBtn) {
+            retryBtn.addEventListener('click', () => finalize());
+        }
     }
 
     function escapeHtml(str) {
